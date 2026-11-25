@@ -10,9 +10,9 @@ This package exposes [Memanto's](https://memanto.ai) memory primitives —
 MCP client (Claude Desktop, Cursor, Windsurf, Cline, Continue, Goose,
 custom agents, …) can plug into long-term memory in a single config line.
 
-> One Moorcheh API key → typed semantic memory across every agent that
-> shares the namespace, with sub-90 ms retrieval, conflict detection, and
-> zero ingestion latency.
+> Sign in once with `memanto login` or a Memanto API key → typed semantic
+> memory across every agent that shares the namespace, with sub-90 ms
+> retrieval, conflict detection, and zero ingestion latency.
 
 ---
 
@@ -22,13 +22,12 @@ custom agents, …) can plug into long-term memory in a single config line.
 pip install memanto-mcp
 ```
 
-Requires Python 3.10+, `memanto>=0.2.13`, `mcp>=1.2,<2`, and a
-[Moorcheh API key](https://console.moorcheh.ai/api-keys)
-(free tier: 100K ops/month).
+Requires Python 3.10+, `memanto>=0.3.0`, `mcp>=1.2,<2`, and a
+[Memanto Cloud account](https://console.memanto.ai/sign-in) (`memanto login` or `MEMANTO_API_KEY`) — or a [Moorcheh API key](https://console.moorcheh.ai/api-keys) for Memanto local.
 
 ## Quick start (Claude Desktop)
 
-1. Get a Moorcheh API key from the [console](https://console.moorcheh.ai/api-keys).
+1. Sign in at [console.memanto.ai/sign-in](https://console.memanto.ai/sign-in) to create a `MEMANTO_API_KEY` (or run `memanto login` in your terminal).
 2. Edit `claude_desktop_config.json` (Settings → Developer → Edit Config):
 
 ```json
@@ -37,7 +36,7 @@ Requires Python 3.10+, `memanto>=0.2.13`, `mcp>=1.2,<2`, and a
     "memanto": {
       "command": "memanto-mcp",
       "env": {
-        "MOORCHEH_API_KEY": "mch_xxxxxxxxxxxxxxxxxx",
+        "MEMANTO_API_KEY": "mk_xxxxxxxxxxxxxxxxxx",
         "MEMANTO_DEFAULT_AGENT_ID": "my-assistant"
       }
     }
@@ -63,7 +62,7 @@ The same JSON snippet works almost verbatim:
     "memanto": {
       "command": "memanto-mcp",
       "env": {
-        "MOORCHEH_API_KEY": "mch_xxxxxxxxxxxxxxxxxx",
+        "MEMANTO_API_KEY": "mk_xxxxxxxxxxxxxxxxxx",
         "MEMANTO_DEFAULT_AGENT_ID": "cursor-workspace"
       }
     }
@@ -137,7 +136,8 @@ All config is via environment variables (load order: process env →
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `MOORCHEH_API_KEY` | **yes** | — | Moorcheh API key. |
+| `MEMANTO_API_KEY` | **yes*** | — | Memanto Cloud API key from [console.memanto.ai/sign-in](https://console.memanto.ai/sign-in) (*not needed if signed in with `memanto login` or using `MOORCHEH_API_KEY`). |
+| `MOORCHEH_API_KEY` | no | — | Moorcheh API key when using Memanto local (`moorcheh-cloud`). |
 | `MEMANTO_DEFAULT_AGENT_ID` | recommended | _none_ | Fallback agent. Tool calls that omit `agent_id` use the agent active on this computer (`memanto agent activate`, shared with the CLI and other tools), else this one. |
 | `MEMANTO_AGENT_PATTERN` | no | `tool` | Pattern (`support`/`project`/`tool`) used when auto-creating the default agent. |
 | `MEMANTO_AGENT_AUTO_CREATE` | no | `true` | Create the default agent on first use if missing. Explicit non-default agents must already exist. |
@@ -166,19 +166,19 @@ memanto-mcp --transport sse --host 0.0.0.0 --port 8765
 Then point your client at `http://your-host:8765/mcp` (or whatever path the
 chosen transport advertises). Pair with a reverse proxy + auth for
 production deployments — the server itself authenticates upstream to
-Moorcheh using your API key but does **not** authenticate inbound MCP
-clients.
+Memanto Cloud (or Moorcheh) using your API key but does **not** authenticate
+inbound MCP clients.
 
 ## How it works
 
 ```
-┌──────────────┐    MCP/stdio    ┌──────────────────┐    Moorcheh API    ┌─────────────┐
-│ Claude / IDE │ ──────────────► │  memanto-mcp     │ ────────────────► │   Moorcheh  │
-│   (client)   │ ◄────────────── │  (this package)  │ ◄──────────────── │   Service   │
-└──────────────┘    tool calls   └──────────────────┘    HTTPS+API key   └─────────────┘
+┌──────────────┐    MCP/stdio    ┌──────────────────┐    HTTPS+API key   ┌───────────────────────┐
+│ Claude / IDE │ ──────────────► │  memanto-mcp     │ ────────────────► │  Memanto Cloud        │
+│   (client)   │ ◄────────────── │  (this package)  │ ◄──────────────── │  (or Moorcheh local)  │
+└──────────────┘    tool calls   └──────────────────┘                    └───────────────────────┘
                                           │
-                                          └─ uses memanto.cli.client.SdkClient
-                                             (same client the Memanto CLI uses)
+                                          └─ uses HostedClient (Memanto Cloud)
+                                             or SdkClient (local / on-prem)
 ```
 
 - On startup, settings are validated; the API key is verified lazily on
@@ -212,7 +212,7 @@ mcp.run(transport="stdio")
 
 | Symptom | Fix |
 |---|---|
-| `configuration error: MOORCHEH_API_KEY is required` | Set the env var in your MCP client config's `env` block. |
+| `configuration error: MEMANTO_API_KEY or MOORCHEH_API_KEY is required` | Run `memanto login` or set `MEMANTO_API_KEY` (or `MOORCHEH_API_KEY`) in your MCP client config's `env` block. |
 | `Agent '…' does not exist and MEMANTO_AGENT_AUTO_CREATE is disabled` | Either re-enable auto-create or call `create_agent` (admin tools) / `memanto agent create <id>` once. |
 | Tools never appear in the client | Confirm the client supports MCP and the config path matches. Look at the client's MCP log: the server's stderr lines (prefixed `memanto_mcp`) will appear there on startup. |
 | Garbled output in stdio mode | Something on your side is writing to **stdout** — that channel is reserved for JSON-RPC. Move logs to stderr. The server itself only writes to stderr. |

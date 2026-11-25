@@ -7,6 +7,7 @@ surfaces immediately at startup rather than on the first tool call.
 
 from __future__ import annotations
 
+import os
 from enum import Enum
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -30,9 +31,10 @@ class MCPServerSettings(BaseSettings):
     """Server settings loaded from env / ``.env``.
 
     Required:
-        moorcheh_api_key: Moorcheh API key, unless the Memanto backend in
-            ``~/.memanto/config.yaml`` is ``memanto-cloud`` (``memanto login``),
-            which uses ``MEMANTO_API_KEY`` from ``~/.memanto/.env`` instead.
+        memanto_api_key / moorcheh_api_key: Memanto Cloud API key
+            (``MEMANTO_API_KEY``) or Moorcheh API key (``MOORCHEH_API_KEY``),
+            unless the Memanto backend in ``~/.memanto/config.yaml`` is
+            ``memanto-cloud`` (``memanto login``) or ``on-prem``.
 
     Optional:
         default_agent_id: Used when a tool call omits ``agent_id`` and no
@@ -60,12 +62,21 @@ class MCPServerSettings(BaseSettings):
     )
 
     # ---- Memanto credentials & agent ----
+    memanto_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias="MEMANTO_API_KEY",
+        description=(
+            "Memanto Cloud API key (recommended). Create one at "
+            "https://console.memanto.ai/sign-in or sign in with `memanto login`."
+        ),
+    )
     moorcheh_api_key: SecretStr | None = Field(
         default=None,
         validation_alias="MOORCHEH_API_KEY",
         description=(
-            "Moorcheh API key. Create one at https://console.moorcheh.ai/api-keys. "
-            "Not needed when signed in to Memanto Cloud (`memanto login`)."
+            "Moorcheh API key for Memanto local fallback. Create one at "
+            "https://console.moorcheh.ai/api-keys. Not needed when signed in "
+            "to Memanto Cloud (`memanto login`)."
         ),
     )
     default_agent_id: str | None = Field(
@@ -158,17 +169,35 @@ class MCPServerSettings(BaseSettings):
 
         if self.api_key_value().strip():
             return self
-        if ConfigManager().get_backend() == Backend.MEMANTO_CLOUD:
+        caller_env = {
+            var: os.environ.get(var)
+            for var in ("MEMANTO_API_KEY", "MOORCHEH_API_KEY", "MEMANTO_API_URL")
+        }
+        try:
+            backend = ConfigManager().get_backend()
+        finally:
+            for var, val in caller_env.items():
+                if val is not None:
+                    os.environ[var] = val
+                else:
+                    os.environ.pop(var, None)
+        if backend in (Backend.MEMANTO_CLOUD, Backend.ON_PREM):
             return self
         raise ValueError(
-            "MOORCHEH_API_KEY is required. Create one at "
-            "https://console.moorcheh.ai/api-keys and set it in your "
-            "environment or MCP client config, or sign in to Memanto Cloud "
-            "with `memanto login`."
+            "MEMANTO_API_KEY or MOORCHEH_API_KEY is required. Sign in at "
+            "https://console.memanto.ai/sign-in (or https://console.moorcheh.ai/api-keys) "
+            "and set it in your environment or MCP client config, or sign in "
+            "to Memanto Cloud with `memanto login`."
         )
 
-    # Convenience accessor — never logged. Empty when no Moorcheh key is set.
+    # Convenience accessor — never logged. Prefers non-empty MEMANTO_API_KEY, then MOORCHEH_API_KEY.
     def api_key_value(self) -> str:
-        if self.moorcheh_api_key is None:
-            return ""
-        return self.moorcheh_api_key.get_secret_value()
+        if self.memanto_api_key is not None:
+            val = self.memanto_api_key.get_secret_value().strip()
+            if val:
+                return val
+        if self.moorcheh_api_key is not None:
+            val = self.moorcheh_api_key.get_secret_value().strip()
+            if val:
+                return val
+        return ""
