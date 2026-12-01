@@ -74,7 +74,7 @@ After that, use the SDK normally — **no `apiKey` needed:**
 const memanto = new Memanto({ agentId: "my-agent" });
 ```
 
-The spawned `memanto serve` inherits the on-prem config from `~/.memanto/`, and the client authenticates with a session token only. Alternatively, point `baseUrl` at an on-prem server you started yourself.
+The spawned `memanto serve` inherits the on-prem config from `~/.memanto/`, and the client authenticates with a session token only. Make sure `MEMANTO_API_KEY` is unset in your environment (otherwise omitting `baseUrl` routes to Memanto Cloud), or point `baseUrl` at an on-prem server you started yourself.
 
 > Requires Docker (for the Moorcheh on-prem server) in addition to `uv`. The SDK does not start the Moorcheh container itself — the `uvx memanto` setup does.
 

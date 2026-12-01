@@ -116,7 +116,7 @@ client, err := memanto.New(memanto.Options{
 | `HealthTimeout` | `60s` | How long to wait for a started local server to become healthy. |
 | `Verbose` | `false` | Stream a started local server's logs to stdout/stderr. |
 
-For on-prem, configure Memanto once with `uvx memanto` and pick the on-prem backend; a started server inherits that config from `~/.memanto/`, so no `APIKey` is needed.
+For on-prem, configure Memanto once with `uvx memanto` and pick the on-prem backend, and ensure `MEMANTO_API_KEY` is unset (or pass `BaseURL` explicitly); a started server inherits that config from `~/.memanto/`, so no `APIKey` is needed.
 
 ## Methods
 

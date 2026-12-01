@@ -547,8 +547,14 @@ func TestMemantoCloudBaseURLFromEnv(t *testing.T) {
 
 func TestExplicitBaseURLStaysLocalWithAmbientMemantoKey(t *testing.T) {
 	t.Setenv("MEMANTO_API_KEY", "mk_ambient_secret")
+	t.Setenv("MOORCHEH_API_KEY", "")
+	t.Setenv("MEMANTO_API_URL", "")
 	f := &fakeAPI{t: t, agentID: "local-bot", agentExists: true}
-	c := newTestClient(t, f, Options{AgentID: "local-bot"})
+	c, err := New(Options{AgentID: "local-bot", BaseURL: f.start()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
 
 	if _, err := c.Remember(context.Background(), RememberInput{Content: "stay local"}); err != nil {
 		t.Fatal(err)
