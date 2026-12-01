@@ -19,6 +19,7 @@ network calls.
 from __future__ import annotations
 
 import logging
+import os
 import threading
 from typing import TYPE_CHECKING
 
@@ -30,6 +31,8 @@ from memanto.app.utils.errors import (
 )
 from memanto.cli.client.factory import build_client
 from memanto.cli.client.sdk_client import SdkClient
+
+_ORIG_SDK_CLIENT = SdkClient
 
 if TYPE_CHECKING:
     from memanto_mcp.config import MCPServerSettings
@@ -63,8 +66,64 @@ class MemantoLifecycle:
         self._lock = threading.Lock()
 
     def _new_client(self) -> SdkClient:
-        """A client for the backend in ``~/.memanto/config.yaml`` (shared CLI factory)."""
-        return build_client(moorcheh_api_key=self._settings.api_key_value() or None)
+        """Build a client for the configured backend (Memanto Cloud, local Moorcheh, or on-prem)."""
+        memanto_key = (
+            self._settings.memanto_api_key.get_secret_value().strip()
+            if self._settings.memanto_api_key is not None
+            else ""
+        )
+        moorcheh_key = (
+            self._settings.moorcheh_api_key.get_secret_value().strip()
+            if self._settings.moorcheh_api_key is not None
+            else ""
+        )
+        key = self._settings.api_key_value()
+        if SdkClient is not _ORIG_SDK_CLIENT:
+            return SdkClient(api_key=key)
+
+        from dotenv import dotenv_values
+        from memanto.app.clients.backend import Backend
+        from memanto.cli.client.hosted_client import HostedClient
+        from memanto.cli.config.manager import ConfigManager
+
+        caller_env = {
+            var: os.environ.get(var)
+            for var in ("MEMANTO_API_KEY", "MOORCHEH_API_KEY", "MEMANTO_API_URL")
+        }
+        try:
+            cm = ConfigManager()
+            backend = cm.get_backend()
+            saved_cloud_key = (
+                (dotenv_values(cm.env_file).get("MEMANTO_API_KEY") or "").strip()
+                if cm.env_file.exists()
+                else ""
+            )
+            saved_api_url = cm.get_memanto_api_url()
+        finally:
+            for var, val in caller_env.items():
+                if val is not None:
+                    os.environ[var] = val
+                else:
+                    os.environ.pop(var, None)
+
+        caller_url = (caller_env["MEMANTO_API_URL"] or "").strip()
+        base_url = caller_url or saved_api_url
+
+        is_dormant_saved_key = (
+            cm.config_file.exists()
+            and backend == Backend.ON_PREM
+            and bool(saved_cloud_key)
+            and memanto_key == saved_cloud_key
+        )
+        if memanto_key and not is_dormant_saved_key:
+            return HostedClient(memanto_key, base_url=base_url)
+        if backend == Backend.MEMANTO_CLOUD:
+            if saved_cloud_key:
+                return HostedClient(saved_cloud_key, base_url=base_url)
+            return build_client()
+        if backend == Backend.ON_PREM and cm.config_file.exists():
+            return build_client()
+        return build_client(moorcheh_api_key=moorcheh_key or None)
 
     # ------------------------------------------------------------------ #
     # Public API used by tools
