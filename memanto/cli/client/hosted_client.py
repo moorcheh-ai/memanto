@@ -595,7 +595,7 @@ class HostedClient(SdkClient):
         source: str | None = None,
     ) -> dict[str, Any]:
         """Semantic recall: ``{agent_id, query, memories, count}``."""
-        recall_cfg = ConfigManager().get_recall_config()
+        recall_cfg = ConfigManager(load_env=False).get_recall_config()
         if limit is None:
             limit = recall_cfg["limit"]
         if min_similarity is None:
@@ -638,7 +638,7 @@ class HostedClient(SdkClient):
         from memanto.app.utils.validation import validate_recall_limit
 
         if body.get("limit") is None:
-            body["limit"] = ConfigManager().get_recall_config()["limit"]
+            body["limit"] = ConfigManager(load_env=False).get_recall_config()["limit"]
         validate_recall_limit(body["limit"])
         self._get_validated_session_for_agent(agent_id)
         return self._request(
@@ -744,7 +744,7 @@ class HostedClient(SdkClient):
         source: str | None = None,
     ) -> dict[str, Any]:
         """Answer a question from the agent's memories (server-side RAG)."""
-        ans_cfg = ConfigManager().get_answer_config()
+        ans_cfg = ConfigManager(load_env=False).get_answer_config()
         if limit is None:
             limit = ans_cfg["answer_limit"]
         if temperature is None:

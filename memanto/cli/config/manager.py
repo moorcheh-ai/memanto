@@ -129,14 +129,14 @@ class ConfigManager:
     ``~/.memanto/config.yaml``.
     """
 
-    def __init__(self, config_dir: Path | None = None):
+    def __init__(self, config_dir: Path | None = None, *, load_env: bool = True):
         self.config_dir = config_dir or Path.home() / ".memanto"
         self.config_file = self.config_dir / "config.yaml"
         self.env_file = self.config_dir / ".env"
         self.connections_file = self.config_dir / "connections.json"
 
         # Load env vars from the memanto .env file
-        if self.env_file.exists():
+        if load_env and self.env_file.exists():
             load_dotenv(self.env_file, override=True)
 
     # API Key (env-based)
