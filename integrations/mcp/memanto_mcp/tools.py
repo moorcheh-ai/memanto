@@ -1175,19 +1175,29 @@ def _register_admin_tools(mcp: Any, lifecycle: MemantoLifecycle) -> None:
     @mcp.tool(
         name="delete_agent",
         description=(
-            "Delete an agent's local metadata. Note: by default this does NOT "
-            "delete the remote Moorcheh namespace - memories are retained "
-            "until explicitly purged via the Memanto CLI/REST API."
+            "Delete a Memanto agent. On Memanto local, memories in Moorcheh "
+            "are kept unless delete_memories=True. On Memanto Cloud, deleting "
+            "an agent always deletes its memories, so delete_memories=True is "
+            "required."
         ),
     )
     def delete_agent(
         agent_id: Annotated[
             str, Field(description="Agent id to delete.", min_length=1)
         ],
+        delete_memories: Annotated[
+            bool,
+            Field(
+                description=(
+                    "Also permanently delete the agent's memories (required "
+                    "on Memanto Cloud)."
+                )
+            ),
+        ] = False,
     ) -> AgentInfoResult:
         """Delete one Memanto agent by identifier."""
         try:
-            lifecycle.client.delete_agent(agent_id)
+            lifecycle.client.delete_agent(agent_id, delete_memories=delete_memories)
             return AgentInfoResult(status="ok", agent_id=agent_id, message="deleted")
         except AgentNotFoundError as exc:
             return AgentInfoResult(
