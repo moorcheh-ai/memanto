@@ -179,7 +179,10 @@ def _instantiate_sdk_client(
             use_cloud = is_cloud
         else:
             saved_cloud_key = (
-                (_read_saved_cloud_key(config) or (config.get_memanto_api_key() or "").strip())
+                (
+                    _read_saved_cloud_key(config)
+                    or (config.get_memanto_api_key() or "").strip()
+                )
                 if explicit_api_key is None
                 and config.get_backend() == Backend.MEMANTO_CLOUD
                 else ""

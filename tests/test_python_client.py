@@ -169,9 +169,7 @@ def test_resolve_api_key_on_prem_needs_no_key(monkeypatch):
         assert _resolve_api_key(None) == "on-prem"
 
 
-def test_resolve_api_key_on_prem_ignores_dormant_saved_cloud_key(
-    tmp_path, monkeypatch
-):
+def test_resolve_api_key_on_prem_ignores_dormant_saved_cloud_key(tmp_path, monkeypatch):
     from memanto.client import _resolve_api_key
 
     config_dir = tmp_path / ".memanto"
@@ -203,9 +201,7 @@ def test_hosted_recall_preserves_caller_env_key(tmp_path, monkeypatch):
     client = HostedClient("mk_caller_workspace", base_url="https://api.memanto.example")
     with (
         patch.object(client, "_get_validated_session_for_agent"),
-        patch.object(
-            client, "_request", return_value={"memories": [], "count": 0}
-        ),
+        patch.object(client, "_request", return_value={"memories": [], "count": 0}),
     ):
         client.recall("bot", "hello")
 
