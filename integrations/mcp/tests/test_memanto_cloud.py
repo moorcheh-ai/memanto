@@ -76,3 +76,12 @@ def test_on_prem_valid_and_ignores_dormant_saved_cloud_key(
     monkeypatch.setenv("MEMANTO_API_KEY", "mk_dormant_key")
     lifecycle_with_leaked = MemantoLifecycle(MCPServerSettings())  # type: ignore[call-arg]
     assert not isinstance(lifecycle_with_leaked.client, HostedClient)
+
+
+def test_mk_prefixed_moorcheh_key_routes_to_local_sdk_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MOORCHEH_API_KEY", "mk_moorcheh_local_key")
+    lifecycle = MemantoLifecycle(MCPServerSettings())  # type: ignore[call-arg]
+    assert not isinstance(lifecycle.client, HostedClient)
+    assert lifecycle.client.api_key == "mk_moorcheh_local_key"

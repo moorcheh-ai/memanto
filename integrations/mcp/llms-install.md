@@ -36,7 +36,12 @@ instead. It is in the `Scripts` folder (Windows) or `bin` folder
 ## 3. Add the server to the MCP settings
 
 Add this entry to `cline_mcp_settings.json`, keeping any servers that are
-already there:
+already there. Set the credential env var to match the user's choice from
+step 1:
+
+- **Memanto Cloud API key**: set `"MEMANTO_API_KEY"` (shown below).
+- **Memanto local (Moorcheh API key)**: replace `"MEMANTO_API_KEY"` with `"MOORCHEH_API_KEY"`.
+- **Signed in with `memanto login`**: omit the API key variable from `env` (do not leave a placeholder).
 
 ```json
 {

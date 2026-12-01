@@ -117,8 +117,6 @@ class MemantoLifecycle:
         )
         if memanto_key and not is_dormant_saved_key:
             return HostedClient(memanto_key, base_url=base_url)
-        if not memanto_key and moorcheh_key.startswith("mk_"):
-            return HostedClient(moorcheh_key, base_url=base_url)
         if backend == Backend.MEMANTO_CLOUD:
             if saved_cloud_key:
                 return HostedClient(saved_cloud_key, base_url=base_url)
