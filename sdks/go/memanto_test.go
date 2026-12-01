@@ -369,14 +369,19 @@ func TestErrorsReturnNilResult(t *testing.T) {
 }
 
 func TestMemantoCloudMode(t *testing.T) {
-	var calls []recorded
+	var (
+		mu    sync.Mutex
+		calls []recorded
+	)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
 		calls = append(calls, recorded{
 			Method: r.Method, Path: r.URL.Path, Query: r.URL.RawQuery,
 			Token: r.Header.Get("X-Session-Token"), APIKey: r.Header.Get("X-Api-Key"),
 			ContentType: r.Header.Get("Content-Type"), Body: body,
 		})
+		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Path == "/agents/cloud-bot" && r.Method == http.MethodGet:
@@ -408,12 +413,15 @@ func TestMemantoCloudMode(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"summary": map[string]any{"status": "success", "date": "2026-11-24"},
 			})
-		case r.URL.Path == "/agents/cloud-bot/daily-summary" && r.Method == http.MethodGet:
+		case r.URL.Path == "/agents/cloud-bot/daily-summary" && r.Method == http.MethodGet && r.URL.Query().Get("date") == "2026-11-24":
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"date":    "2026-11-24",
 				"content": "# Daily Summary\n\nAlex prefers oat milk.",
 			})
+		case r.URL.Path == "/agents/cloud-bot" && r.Method == http.MethodDelete && r.URL.RawQuery == "":
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]any{"message": "deleted"})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -456,8 +464,19 @@ func TestMemantoCloudMode(t *testing.T) {
 	}
 	equal(t, string(written), "# Daily Summary\n\nAlex prefers oat milk.")
 
+	if _, err := c.DeleteAgent(ctx, DeleteAgentInput{}); err == nil {
+		t.Fatal("expected Cloud DeleteAgent without DeleteMemories to fail client-side")
+	}
+	if _, err := c.DeleteAgent(ctx, DeleteAgentInput{DeleteMemories: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	mu.Lock()
+	snapshot := append([]recorded(nil), calls...)
+	mu.Unlock()
+
 	var gotPaths []string
-	for _, call := range calls {
+	for _, call := range snapshot {
 		gotPaths = append(gotPaths, call.Method+" "+call.Path)
 		equal(t, call.APIKey, "mk_live_secret")
 		equal(t, call.Token, "")
@@ -469,17 +488,22 @@ func TestMemantoCloudMode(t *testing.T) {
 		"POST /agents/cloud-bot/recall",
 		"POST /agents/cloud-bot/daily-summary",
 		"GET /agents/cloud-bot/daily-summary",
+		"DELETE /agents/cloud-bot",
 	})
 }
 
-func TestMemantoCloudBaseURLFromEnvKey(t *testing.T) {
-	t.Setenv("MEMANTO_API_KEY", "mk_env_cloud_key")
-	var calls []recorded
+func TestMemantoCloudBaseURLFromEnv(t *testing.T) {
+	var (
+		mu    sync.Mutex
+		calls []recorded
+	)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
 		calls = append(calls, recorded{
 			Method: r.Method, Path: r.URL.Path, APIKey: r.Header.Get("X-Api-Key"), Body: body,
 		})
+		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.URL.Path == "/agents/cloud-bot" && r.Method == http.MethodGet:
@@ -497,23 +521,47 @@ func TestMemantoCloudBaseURLFromEnvKey(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	c, err := New(Options{
-		AgentID: "cloud-bot",
-		BaseURL: srv.URL,
-	})
+	t.Setenv("MEMANTO_API_KEY", "mk_env_cloud_key")
+	t.Setenv("MEMANTO_API_URL", srv.URL)
+
+	c, err := New(Options{AgentID: "cloud-bot"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { c.Close() })
 
-	if _, err := c.Remember(context.Background(), RememberInput{Content: "env key with custom baseURL"}); err != nil {
+	if _, err := c.Remember(context.Background(), RememberInput{Content: "env key with MEMANTO_API_URL"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(calls) != 2 {
-		t.Fatalf("expected 2 cloud calls, got %d", len(calls))
+	mu.Lock()
+	snapshot := append([]recorded(nil), calls...)
+	mu.Unlock()
+	if len(snapshot) != 2 {
+		t.Fatalf("expected 2 cloud calls, got %d", len(snapshot))
 	}
-	equal(t, calls[0].Path, "/agents/cloud-bot")
-	equal(t, calls[0].APIKey, "mk_env_cloud_key")
-	equal(t, calls[1].Path, "/agents/cloud-bot/remember")
-	equal(t, calls[1].APIKey, "mk_env_cloud_key")
+	equal(t, snapshot[0].Path, "/agents/cloud-bot")
+	equal(t, snapshot[0].APIKey, "mk_env_cloud_key")
+	equal(t, snapshot[1].Path, "/agents/cloud-bot/remember")
+	equal(t, snapshot[1].APIKey, "mk_env_cloud_key")
+}
+
+func TestExplicitBaseURLStaysLocalWithAmbientMemantoKey(t *testing.T) {
+	t.Setenv("MEMANTO_API_KEY", "mk_ambient_secret")
+	f := &fakeAPI{t: t, agentID: "local-bot", agentExists: true}
+	c := newTestClient(t, f, Options{AgentID: "local-bot"})
+
+	if _, err := c.Remember(context.Background(), RememberInput{Content: "stay local"}); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	snapshot := append([]recorded(nil), f.calls...)
+	f.mu.Unlock()
+	for _, call := range snapshot {
+		if call.APIKey != "" {
+			t.Fatalf("ambient MEMANTO_API_KEY leaked to local BaseURL on %s %s", call.Method, call.Path)
+		}
+		if !strings.HasPrefix(call.Path, "/api/v2/agents") {
+			t.Fatalf("expected local /api/v2/agents route, got %s", call.Path)
+		}
+	}
 }

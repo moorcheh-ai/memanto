@@ -127,7 +127,7 @@ When `apiKey` is set it is sent as `X-Api-Key` on every request. Memanto Cloud a
 - `listAgents()`
 - `getAgent()`
 - `createAgent({ pattern?, description? })` — explicit create (only needed when `autoCreate: false`).
-- `deleteAgent({ deleteMemories? })` — on Memanto local, memories are kept in Moorcheh unless `deleteMemories: true`. On Memanto Cloud, deleting an agent always deletes its memories.
+- `deleteAgent({ deleteMemories? })` — on Memanto local, memories are kept in Moorcheh unless `deleteMemories: true`. On Memanto Cloud, deleting an agent always deletes its memories (`deleteMemories: true` is required).
 - `deactivate()` — end the current session (the next call rebootstraps).
 - `status()` — current session info.
 - `close()` — stop the spawned server.

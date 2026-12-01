@@ -592,12 +592,15 @@ describe("Memanto", () => {
     }
   });
 
-  it("honors MEMANTO_API_KEY from environment when baseUrl is set and prevents stale bootstrap after deleteAgent", async () => {
+  it("honors MEMANTO_API_KEY + MEMANTO_API_URL from environment and prevents stale bootstrap after deleteAgent", async () => {
     const prevEnvKey = process.env.MEMANTO_API_KEY;
+    const prevEnvUrl = process.env.MEMANTO_API_URL;
     process.env.MEMANTO_API_KEY = "mk_env_secret";
     cleanupFns.push(() => {
       if (prevEnvKey === undefined) delete process.env.MEMANTO_API_KEY;
       else process.env.MEMANTO_API_KEY = prevEnvKey;
+      if (prevEnvUrl === undefined) delete process.env.MEMANTO_API_URL;
+      else process.env.MEMANTO_API_URL = prevEnvUrl;
     });
 
     const recorded: Recorded[] = [];
@@ -623,11 +626,14 @@ describe("Memanto", () => {
           if (firstLookupSeen) {
             const notify = firstLookupSeen;
             firstLookupSeen = null;
-            releaseFirstLookup = () => reply(200, { agent_id: "cloud-race" });
+            releaseFirstLookup = () => reply(404, { detail: "not found" });
             notify();
             return;
           }
           return reply(200, { agent_id: "cloud-race" });
+        }
+        if (req.url === "/agents" && req.method === "POST") {
+          return reply(201, { agent_id: "cloud-race" });
         }
         if (req.url === "/agents/cloud-race" && req.method === "DELETE") {
           return reply(200, { agent_id: "cloud-race", deleted: true });
@@ -650,20 +656,27 @@ describe("Memanto", () => {
       });
     });
     cleanupFns.push(() => srv.close());
+    process.env.MEMANTO_API_URL = cloudUrl;
 
     const m = new Memanto({
       agentId: "cloud-race",
-      baseUrl: cloudUrl,
     });
     cleanupFns.push(() => m.close());
+
+    await expect(m.deleteAgent()).rejects.toThrow("deleteMemories: true");
 
     const firstRemember = m.remember({ content: "first write" });
     await firstLookupReached;
 
     // Delete while the initial bootstrap GET /agents/cloud-race is still in flight.
-    await m.deleteAgent();
+    await m.deleteAgent({ deleteMemories: true });
     releaseFirstLookup?.();
     await firstRemember;
+
+    // Stale 404 lookup must NOT have sent POST /agents after deleteAgent().
+    expect(
+      recorded.filter((r) => r.method === "POST" && r.url === "/agents"),
+    ).toHaveLength(0);
 
     // A subsequent call must re-bootstrap (GET /agents/cloud-race again) because
     // the earlier bootstrap was invalidated by deleteAgent().
@@ -675,6 +688,28 @@ describe("Memanto", () => {
     expect(getAgentCalls).toHaveLength(2);
     for (const r of recorded) {
       expect(r.headers["x-api-key"]).toBe("mk_env_secret");
+    }
+  });
+
+  it("keeps explicit baseUrl in local mode even when ambient MEMANTO_API_KEY is exported", async () => {
+    const prevEnvKey = process.env.MEMANTO_API_KEY;
+    process.env.MEMANTO_API_KEY = "mk_ambient_secret";
+    cleanupFns.push(() => {
+      if (prevEnvKey === undefined) delete process.env.MEMANTO_API_KEY;
+      else process.env.MEMANTO_API_KEY = prevEnvKey;
+    });
+
+    const fake = await startFakeApi("local-bot");
+    cleanupFns.push(fake.close);
+
+    const m = new Memanto({ agentId: "local-bot", baseUrl: fake.url });
+    cleanupFns.push(() => m.close());
+
+    await m.remember({ content: "stay local" });
+    expect(fake.recorded.length).toBeGreaterThan(0);
+    for (const r of fake.recorded) {
+      expect(r.url.startsWith("/api/v2/agents")).toBe(true);
+      expect(r.headers["x-api-key"]).toBeUndefined();
     }
   });
 });

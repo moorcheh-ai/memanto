@@ -150,7 +150,7 @@ Optional numbers where zero is meaningful (`RecallInput.MinSimilarity`, `AnswerI
 
 - `ListAgents(ctx)`, `GetAgent(ctx)`
 - `CreateAgent(ctx, CreateAgentInput)` — only needed with `DisableAutoCreate`.
-- `DeleteAgent(ctx, DeleteAgentInput)` — memories stay in Moorcheh unless `DeleteMemories` is true.
+- `DeleteAgent(ctx, DeleteAgentInput)` — on Memanto local, memories stay in Moorcheh unless `DeleteMemories` is true. On Memanto Cloud, deleting an agent always deletes its memories (`DeleteMemories: true` is required).
 - `Deactivate(ctx)` — end the session; the next call activates a new one.
 - `Status(ctx)` — the server's active session.
 - `Close()`

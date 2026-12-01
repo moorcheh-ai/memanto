@@ -111,7 +111,7 @@ func New(opts Options) (*Client, error) {
 	isCloud := false
 	if explicitKey != "" {
 		isCloud = strings.HasPrefix(explicitKey, "mk_") || (envMemantoKey != "" && explicitKey == envMemantoKey)
-	} else if !hasLocalSpawnOpts && envMemantoKey != "" {
+	} else if opts.BaseURL == "" && !hasLocalSpawnOpts && envMemantoKey != "" {
 		isCloud = true
 		resolvedKey = envMemantoKey
 	} else if opts.BaseURL == "" && envMoorchehKey != "" {
@@ -585,8 +585,13 @@ type DeleteAgentInput struct {
 }
 
 // DeleteAgent deletes the bound agent and forgets its session. On Memanto
-// local, memories stay in Moorcheh unless DeleteMemories is set.
+// local, memories stay in Moorcheh unless DeleteMemories is set. On Memanto
+// Cloud, deleting an agent always deletes its memories, so DeleteMemories must
+// be set to true.
 func (c *Client) DeleteAgent(ctx context.Context, in DeleteAgentInput) (map[string]any, error) {
+	if c.isCloud && !in.DeleteMemories {
+		return nil, errors.New("memanto: Memanto Cloud deletes an agent's memories with the agent; set DeleteMemories to true")
+	}
 	path := c.agentPath
 	if !c.isCloud && in.DeleteMemories {
 		path += "?delete-backup-too=true"

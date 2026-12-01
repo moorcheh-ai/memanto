@@ -244,7 +244,7 @@ export class Memanto {
       this.isCloud =
         explicitKey.startsWith("mk_") ||
         (Boolean(envMemantoKey) && explicitKey === envMemantoKey);
-    } else if (!hasLocalSpawnOpts && envMemantoKey) {
+    } else if (!opts.baseUrl && !hasLocalSpawnOpts && envMemantoKey) {
       this.isCloud = true;
       resolvedApiKey = envMemantoKey;
     } else if (!opts.baseUrl && envMoorchehKey) {
@@ -405,34 +405,35 @@ export class Memanto {
   // ---------------------------------------------------------------------------
 
   async dailySummary(input: DailySummaryInput = {}) {
+    const { date, outputPath } = input;
     if (!this.isCloud) {
       return this.request("POST", `${this.agentPath}/daily-summary`, {
-        date: input.date,
-        output_path: input.outputPath,
+        date,
+        output_path: outputPath,
       });
     }
     const result = (await this.request(
       "POST",
       `${this.agentPath}/daily-summary`,
-      { date: input.date },
+      { date },
     )) as Record<string, unknown> | null;
     const summary =
       result && typeof result.summary === "object" && result.summary !== null
         ? (result.summary as Record<string, unknown>)
         : null;
-    if (input.outputPath && summary && summary.status === "success") {
-      const qs = input.date ? `?date=${encodeURIComponent(input.date)}` : "";
+    if (outputPath && summary && summary.status === "success") {
+      const qs = date ? `?date=${encodeURIComponent(date)}` : "";
       const stored = (await this.request(
         "GET",
         `${this.agentPath}/daily-summary${qs}`,
       )) as Record<string, unknown> | null;
       const content =
         stored && typeof stored.content === "string" ? stored.content : "";
-      await mkdir(dirname(input.outputPath), { recursive: true });
-      await writeFile(input.outputPath, content, "utf-8");
+      await mkdir(dirname(outputPath), { recursive: true });
+      await writeFile(outputPath, content, { encoding: "utf-8", mode: 0o600 });
       return {
         ...result,
-        summary: { ...summary, summary_path: input.outputPath },
+        summary: { ...summary, summary_path: outputPath },
       };
     }
     return result;
@@ -504,9 +505,15 @@ export class Memanto {
    * Delete the bound agent and clear any cached session for it.
    *
    * On Memanto local, memories stay in Moorcheh unless `deleteMemories` is true.
-   * On Memanto Cloud, deleting an agent always deletes its memories.
+   * On Memanto Cloud, deleting an agent always deletes its memories, so
+   * `deleteMemories: true` is required.
    */
   async deleteAgent(input: DeleteAgentInput = {}) {
+    if (this.isCloud && !input.deleteMemories) {
+      throw new Error(
+        "Memanto Cloud deletes an agent's memories with the agent; pass { deleteMemories: true }",
+      );
+    }
     const query =
       !this.isCloud && input.deleteMemories ? "?delete-backup-too=true" : "";
     const result = await this.request(
@@ -593,7 +600,7 @@ export class Memanto {
   private async bootstrap(): Promise<void> {
     const seq = this.resetSeq;
     await this.lifecycle.start();
-    if (this.autoCreate) await this.createAgentIfMissing();
+    if (this.autoCreate) await this.createAgentIfMissing(seq);
     if (this.isCloud) {
       if (this.resetSeq === seq) {
         this.agentEnsured = true;
@@ -608,7 +615,7 @@ export class Memanto {
     await this.activate();
   }
 
-  private async createAgentIfMissing(): Promise<void> {
+  private async createAgentIfMissing(seq: number): Promise<void> {
     const baseUrl = this.lifecycle.baseUrl;
     const res = await fetch(`${baseUrl}${this.agentPath}`, {
       headers: this.authHeaders,
@@ -617,6 +624,7 @@ export class Memanto {
     if (res.status !== 404) {
       throw await asError(res, "Failed to look up agent");
     }
+    if (this.resetSeq !== seq) return;
     const create = await fetch(`${baseUrl}${this.agentsRootPath}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...this.authHeaders },

@@ -186,6 +186,33 @@ def test_resolve_api_key_on_prem_ignores_dormant_saved_cloud_key(
     assert _resolve_api_key(None) == "on-prem"
 
 
+def test_hosted_recall_preserves_caller_env_key(tmp_path, monkeypatch):
+    import os
+
+    from memanto.cli.client.hosted_client import HostedClient
+    from memanto.client import _resolve_api_key
+
+    config_dir = tmp_path / ".memanto"
+    config_dir.mkdir()
+    (config_dir / "config.yaml").write_text("memanto:\n  backend: memanto-cloud\n")
+    (config_dir / ".env").write_text("MEMANTO_API_KEY=mk_saved_workspace\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("MEMANTO_API_KEY", "mk_caller_workspace")
+
+    client = HostedClient("mk_caller_workspace", base_url="https://api.memanto.example")
+    with (
+        patch.object(client, "_get_validated_session_for_agent"),
+        patch.object(
+            client, "_request", return_value={"memories": [], "count": 0}
+        ),
+    ):
+        client.recall("bot", "hello")
+
+    assert os.environ["MEMANTO_API_KEY"] == "mk_caller_workspace"
+    assert _resolve_api_key(None) == "mk_caller_workspace"
+
+
 def test_resolve_api_key_cloud(monkeypatch):
     from memanto.app.clients.backend import Backend
     from memanto.app.config import settings
