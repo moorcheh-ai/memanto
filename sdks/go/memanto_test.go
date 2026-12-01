@@ -408,6 +408,18 @@ func TestMemantoCloudMode(t *testing.T) {
 					"score":   0.95,
 				}},
 			})
+		case r.URL.Path == "/agents/cloud-bot/answer" && r.Method == http.MethodPost:
+			var payload map[string]any
+			_ = json.Unmarshal(body, &payload)
+			if streamVal, ok := payload["stream"].(bool); !ok || streamVal {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]any{"detail": "expected stream=false"})
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"agent_id": "cloud-bot", "question": "What milk?", "answer": "Oat milk.", "sources": []any{},
+			})
 		case r.URL.Path == "/agents/cloud-bot/daily-summary" && r.Method == http.MethodPost:
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(map[string]any{
@@ -451,6 +463,12 @@ func TestMemantoCloudMode(t *testing.T) {
 	}
 	equal(t, *recalled.Memories[0].Content, "Alex prefers oat milk.")
 
+	ans, err := c.Answer(ctx, AnswerInput{Question: "What milk?"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, ans.Answer, "Oat milk.")
+
 	summaryOut := filepath.Join(t.TempDir(), "nested", "summary.md")
 	summaryRes, err := c.DailySummary(ctx, DailySummaryInput{Date: "2026-11-24", OutputPath: summaryOut})
 	if err != nil {
@@ -486,6 +504,7 @@ func TestMemantoCloudMode(t *testing.T) {
 		"POST /agents",
 		"POST /agents/cloud-bot/remember",
 		"POST /agents/cloud-bot/recall",
+		"POST /agents/cloud-bot/answer",
 		"POST /agents/cloud-bot/daily-summary",
 		"GET /agents/cloud-bot/daily-summary",
 		"DELETE /agents/cloud-bot",

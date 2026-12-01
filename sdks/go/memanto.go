@@ -463,6 +463,13 @@ type AnswerInput struct {
 
 // Answer generates an answer grounded in the agent's memories.
 func (c *Client) Answer(ctx context.Context, in AnswerInput) (*api.AnswerResponse, error) {
+	if c.isCloud {
+		body := struct {
+			AnswerInput
+			Stream bool `json:"stream"`
+		}{AnswerInput: in, Stream: false}
+		return request[api.AnswerResponse](ctx, c, http.MethodPost, c.agentPath+"/answer", body, true)
+	}
 	return request[api.AnswerResponse](ctx, c, http.MethodPost, c.agentPath+"/answer", in, true)
 }
 

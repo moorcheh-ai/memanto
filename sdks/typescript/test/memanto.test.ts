@@ -522,6 +522,18 @@ describe("Memanto", () => {
             ],
           });
         }
+        if (req.url === "/agents/cloud-agent/answer" && req.method === "POST") {
+          const parsed = JSON.parse(body || "{}") as { stream?: unknown };
+          if (parsed.stream !== false) {
+            return reply(400, { detail: "expected stream=false" });
+          }
+          return reply(200, {
+            agent_id: "cloud-agent",
+            question: "What milk?",
+            answer: "Oat milk.",
+            sources: [],
+          });
+        }
         if (
           req.url === "/agents/cloud-agent/daily-summary" &&
           req.method === "POST"
@@ -566,6 +578,11 @@ describe("Memanto", () => {
     };
     expect(rec.memories[0]?.content).toBe("Alex prefers oat milk.");
 
+    const ans = (await m.answer({ question: "What milk?" })) as {
+      answer: string;
+    };
+    expect(ans.answer).toBe("Oat milk.");
+
     const dir = await mkdtemp(join(tmpdir(), "memanto-cloud-summary-"));
     cleanupFns.push(() => rm(dir, { recursive: true, force: true }));
     const summaryPath = join(dir, "nested", "summary.md");
@@ -583,6 +600,7 @@ describe("Memanto", () => {
       "POST /agents",
       "POST /agents/cloud-agent/remember",
       "POST /agents/cloud-agent/recall",
+      "POST /agents/cloud-agent/answer",
       "POST /agents/cloud-agent/daily-summary",
       "GET /agents/cloud-agent/daily-summary?date=2026-11-24",
     ]);

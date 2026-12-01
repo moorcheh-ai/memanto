@@ -23,7 +23,13 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 _memanto_env = Path.home() / ".memanto" / ".env"
 if _memanto_env.exists():
+    _caller_cloud_env = {
+        var: os.environ.get(var) for var in ("MEMANTO_API_KEY", "MEMANTO_API_URL")
+    }
     load_dotenv(_memanto_env, override=True)
+    for _var, _val in _caller_cloud_env.items():
+        if _val and _val.strip():
+            os.environ[_var] = _val
 
 # Load model override from ~/.memanto/config.yaml
 _config_file = Path.home() / ".memanto" / "config.yaml"

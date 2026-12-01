@@ -397,6 +397,7 @@ export class Memanto {
       ai_model: input.aiModel,
       kiosk_mode: input.kioskMode ?? false,
       source: input.source,
+      ...(this.isCloud ? { stream: false } : {}),
     });
   }
 
