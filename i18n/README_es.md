@@ -118,7 +118,7 @@ Esta es la parte que importará dentro de dos años, y la que todas las funcione
 
 **Se ejecuta en tu máquina.** Docker local + Ollama, sin cuenta, sin clave de API, sin que nada salga de tu infraestructura. O nube gratuita, o tu propio alojamiento. `memanto use` cambia entre ellos y el patrimonio viaja contigo.
 
-**Apache 2.0.** Todo el agente de memoria local y on-prem es de código abierto — caducidad, conflictos, procedencia y recuperación `--as-of` son gratuitos, con Memanto Cloud opcional para sincronización alojada y uso compartido en equipo.
+**Apache 2.0.** El agente de memoria principal es de código abierto y funciona de forma totalmente local — incluidas las políticas de caducidad, la detección de conflictos, la procedencia y la recuperación `--as-of` — con Memanto Cloud como opción para sincronización alojada y uso compartido en equipo.
 
 No hay dependencia porque no hay nada que bloquear.
 
@@ -338,7 +338,7 @@ Referencia: [docs.memanto.ai/sdk/python](https://docs.memanto.ai/sdk/python).
 
 **[Memanto: Typed Semantic Memory with Information-Theoretic Retrieval for Long-Horizon Agents](https://arxiv.org/abs/2604.22085)**
 
-En benchmarks públicos de recuperación informamos 89.8% en LongMemEval-S y 87.1% en LoCoMo (10 conversaciones), con Gemini 3 como modelo lector, Claude Sonnet 4 como modelo juez y recuperación dinámica hasta `k=100` fragmentos (`0.05` de umbral ITS), con una sola consulta y sin LLM en la ingestión. Los conjuntos de datos y el arnés están abiertos en [huggingface.co/moorcheh](https://huggingface.co/moorcheh): ejecútalos tú mismo.
+En benchmarks públicos de recuperación informamos 89.8% en LongMemEval-S (500 preguntas) y 87.1% en LoCoMo (4 categorías de razonamiento, 10 diálogos), con Gemini 3 como modelo lector, Claude Sonnet 4 como modelo juez y recuperación dinámica hasta `k=100` fragmentos (`0.05` de umbral ITS), con una sola consulta y sin LLM en la ingestión. Los conjuntos de datos y el arnés están abiertos en [huggingface.co/moorcheh](https://huggingface.co/moorcheh): ejecútalos tú mismo.
 
 Una salvedad: las puntuaciones entre proyectos no son comparables. El modelo lector, el modelo juez, el prompt del juez y el presupuesto de recuperación cambian los resultados varios puntos y las ejecuciones publicadas no comparten configuración. Considera cualquier cifra, incluida la nuestra, como orientativa. Un Agente de Memoria debería medirse por la calidad del patrimonio con el tiempo: contradicciones, obsolescencia y precisión en el mes seis.
 

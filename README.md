@@ -37,7 +37,7 @@
 </p>
 
 <p align="center">
-  <b>83.8%</b> DolphinBench &nbsp;·&nbsp; <b>89.8%</b> LongMemEval &nbsp;·&nbsp; <b>87.1%</b> LoCoMo &nbsp;·&nbsp; <b>0</b> LLM tokens per write &nbsp;·&nbsp; searchable the <b>instant</b> it's written &nbsp;·&nbsp; <b>35</b> integrations &nbsp;·&nbsp; runs <b>100% local</b>
+  <b>83.8%</b> DolphinBench &nbsp;·&nbsp; <b>89.8%</b> LongMemEval &nbsp;·&nbsp; <b>87.1%</b> LoCoMo &nbsp;·&nbsp; <b>0</b> LLM tokens per write &nbsp;·&nbsp; searchable the <b>instant</b> it's written &nbsp;·&nbsp; <b>38</b> integrations &nbsp;·&nbsp; runs <b>100% local</b>
 </p>
 
 <p align="center">
@@ -103,7 +103,7 @@ Your agent said "we're on Postgres" in March and "we moved to MongoDB" last week
 
 ### 🔓 It's yours, all of it
 
-Your memory runs on your machine (Docker + Ollama, no account, nothing leaves). It exports as plain Markdown you can read, diff and commit. It imports from Mem0, Letta, Supermemory, Zep and Hindsight with one command. The full local and on-prem memory agent is Apache 2.0 open source — expiry, conflicts, provenance and `--as-of` recall ship free, with Memanto Cloud optional for hosted sync and team sharing.
+Your memory runs on your machine (Docker + Ollama, no account, nothing leaves). It exports as plain Markdown you can read, diff and commit. It imports from Mem0, Letta, Supermemory, Zep and Hindsight with one command. The core memory agent is Apache 2.0 open source and runs fully locally — including expiry policies, conflict detection, provenance and `--as-of` recall — with Memanto Cloud optional for hosted sync and team sharing.
 
 ---
 
@@ -130,7 +130,7 @@ Memanto does six things on its own judgment. Each one is a shipped feature with 
 
 ## Works with everything you already run
 
-**35 integrations.** Most coding agents connect with a single `memanto connect <tool>`.
+**38 integrations.** Most coding agents connect with a single `memanto connect <tool>`.
 
 | | |
 |---|---|
@@ -204,7 +204,7 @@ Memanto doesn't wrap someone else's vector database. Recall runs on **[Moorcheh]
 
 ## Proof, not adjectives
 
-**Public benchmarks** ([paper](https://arxiv.org/abs/2604.22085)): **89.8%** on LongMemEval-S and **87.1%** on LoCoMo (10-conversation benchmark), using Gemini 3 as reader, Claude Sonnet 4 as judge, dynamic retrieval up to `k=100` chunks (`0.05` ITS threshold), a single retrieval query, and no LLM at ingestion. Datasets and harness are open at [huggingface.co/moorcheh](https://huggingface.co/moorcheh).
+**Public benchmarks** ([paper](https://arxiv.org/abs/2604.22085)): **89.8%** on LongMemEval-S (500 questions) and **87.1%** on LoCoMo (4 reasoning categories, 10 dialogues), using Gemini 3 as reader, Claude Sonnet 4 as judge, dynamic retrieval up to `k=100` chunks (`0.05` ITS threshold), a single retrieval query, and no LLM at ingestion. Datasets and harness are open at [huggingface.co/moorcheh](https://huggingface.co/moorcheh).
 
 **Head-to-head suites** live in this repo. Each one is reproducible, and three use no LLM judge at all:
 
@@ -297,7 +297,7 @@ Memanto is a mature project, not a weekend experiment.
 
 | | |
 |---|---|
-| **35** integrations | **3** SDKs, plus a REST API and an MCP server |
+| **38** integrations | **3** SDKs, plus a REST API and an MCP server |
 | **1,500+** automated tests | **5** reproducible head-to-head benchmark suites |
 | **13** typed memory categories | **2** arXiv papers (Memanto + the Moorcheh engine) |
 | **6** import sources, plus OKF | **5** deployment targets: pip, Docker, Compose, systemd, Kubernetes |

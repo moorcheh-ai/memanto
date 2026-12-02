@@ -106,7 +106,7 @@ macOS、Linux、Windows。`memanto ui` 打开覆盖整个资产的本地仪表�
 
 **它在你的机器上运行。** 本地 Docker + Ollama，无需账户和 API 密钥，内容不会离开你的基础设施；也可以使用免费云或自托管。`memanto use` 一条命令切换，资产随你而行。
 
-**Apache 2.0。** 完整的本地与 on-prem 记忆智能体完全开源免费（包含过期策略、冲突检测、出处追踪、`--as-of` 检索与 OKF 导出），需要托管同步和团队共享时可选用 Memanto Cloud。
+**Apache 2.0。** 核心记忆智能体完全开源并可完全在本地运行（包含过期策略、冲突检测、出处追踪、`--as-of` 检索与 OKF 导出），需要托管同步和团队共享时可选用 Memanto Cloud。
 
 没有锁定，因为没有可锁定之物。
 
@@ -293,7 +293,7 @@ memanto.answer("Does Alex drink dairy?")
 ## 研究
 **[Memanto: Typed Semantic Memory with Information-Theoretic Retrieval for Long-Horizon Agents](https://arxiv.org/abs/2604.22085)**
 
-在公开检索基准中，我们报告 LongMemEval-S 89.8%、LoCoMo（10 组对话子集）87.1%（reader model：Gemini 3，judge model：Claude Sonnet 4，动态检索上限 `k=100` 分块、ITS 阈值 `0.05`，单次检索、写入时不调用 LLM）。数据集和测试工具公开在 [huggingface.co/moorcheh](https://huggingface.co/moorcheh)，欢迎自行运行。
+在公开检索基准中，我们报告 LongMemEval-S（500 题）89.8%、LoCoMo（4 类推理任务、10 组对话）87.1%（reader model：Gemini 3，judge model：Claude Sonnet 4，动态检索上限 `k=100` 分块、ITS 阈值 `0.05`，单次检索、写入时不调用 LLM）。数据集和测试工具公开在 [huggingface.co/moorcheh](https://huggingface.co/moorcheh)，欢迎自行运行。
 
 我们愿意直说一个限制：这些基准的跨项目分数不可直接比较。reader model、judge model、judge prompt 和检索预算都会让结果相差数分，任何两次发布的运行都没有共享配置。包括我们的数字在内，都应视为方向性指标。记忆智能体最终应衡量的是随时间变化的资产质量：矛盾率、陈旧度和第六个月的准确率。
 

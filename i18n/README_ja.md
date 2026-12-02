@@ -102,7 +102,7 @@ macOS、Linux、Windows に対応。`memanto ui` は資産全体を閲覧、検�
 
 **自分のマシンで動きます。** ローカル Docker + Ollama ならアカウントも API キーも不要で、インフラ外へ出ません。無料クラウドや自前ホストも選べ、`memanto use` で切り替え、資産を持ち運べます。
 
-**Apache 2.0。** ローカルおよびオンプレミスのメモリエージェント本体はすべてオープンソースで無料（期限切れポリシー、矛盾検出、来歴、`--as-of` 検索、OKF エクスポートを含む）。ホスト同期とチーム共有が必要な場合は Memanto Cloud を選択できます。ロックするものがないためロックインもありません。
+**Apache 2.0。** コアのメモリエージェントはオープンソースで完全ローカル動作します（期限切れポリシー、矛盾検出、来歴、`--as-of` 検索、OKF エクスポートを含む）。ホスト同期やチーム共有が必要な場合は Memanto Cloud を選択できます。ロックするものがないためロックインもありません。
 
 ---
 ## セキュリティと主権
@@ -283,7 +283,7 @@ memanto.answer("Does Alex drink dairy?")
 ## 研究
 **[Memanto: Typed Semantic Memory with Information-Theoretic Retrieval for Long-Horizon Agents](https://arxiv.org/abs/2604.22085)**
 
-公開 recall ベンチマークでは LongMemEval-S で 89.8%、LoCoMo（10 会話セット）で 87.1% を報告しています（reader model: Gemini 3、judge model: Claude Sonnet 4、動的検索上限 `k=100` チャンク・ITS 閾値 `0.05`、単一クエリ・書き込み時 LLM 不使用）。データセットとハーネスは [huggingface.co/moorcheh](https://huggingface.co/moorcheh) で公開されています。
+公開 recall ベンチマークでは LongMemEval-S（500 問）で 89.8%、LoCoMo（4 推論カテゴリ・10 会話）で 87.1% を報告しています（reader model: Gemini 3、judge model: Claude Sonnet 4、動的検索上限 `k=100` チャンク・ITS 閾値 `0.05`、単一クエリ・書き込み時 LLM 不使用）。データセットとハーネスは [huggingface.co/moorcheh](https://huggingface.co/moorcheh) で公開されています。
 
 率直な注意点：これらのベンチマークのプロジェクト間スコアは比較できません。reader model、judge model、judge prompt、検索予算のいずれも数ポイント結果を動かし、公開実行に同じ設定はありません。私たちの数字を含め、方向性として扱ってください。メモリエージェントが最終的に測るべきものは recall ではなく、時間に伴う資産品質、矛盾率、古さ、6 か月時点の精度です。
 
