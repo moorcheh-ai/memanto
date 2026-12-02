@@ -23,7 +23,7 @@ using a different store.
 import logging
 import re
 import time
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, NoReturn, cast
 
@@ -81,6 +81,17 @@ def _not_available(what: str) -> NoReturn:
 def _compact(data: dict[str, Any]) -> dict[str, Any]:
     """Drop ``None`` values so the server applies its own defaults."""
     return {k: v for k, v in data.items() if v is not None}
+
+
+def _json_safe(value: Any) -> Any:
+    """Convert ``date``/``datetime`` values recursively to ISO-8601 strings."""
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {k: _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
 
 
 def _caller(source: str | None) -> str | None:
@@ -179,10 +190,11 @@ class HostedClient(SdkClient):
         params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Send one request; retry rate limits and gateway errors; map failures."""
+        payload = _json_safe(json) if json is not None else None
         response = None
         for attempt in range(_MAX_RETRIES + 1):
             try:
-                response = self._http.request(method, path, json=json, params=params)
+                response = self._http.request(method, path, json=payload, params=params)
             except (httpx.ConnectError, httpx.ConnectTimeout) as e:
                 if attempt < _MAX_RETRIES:
                     time.sleep(_BACKOFF_SECONDS[attempt])
