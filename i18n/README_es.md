@@ -118,19 +118,13 @@ Esta es la parte que importará dentro de dos años, y la que todas las funcione
 
 **Se ejecuta en tu máquina.** Docker local + Ollama, sin cuenta, sin clave de API, sin que nada salga de tu infraestructura. O nube gratuita, o tu propio alojamiento. `memanto use` cambia entre ellos y el patrimonio viaja contigo.
 
-**Apache 2.0.** Sin un nivel open-core esperando para bloquear la mitad útil. Sin flags de funciones, sin límites de asientos, sin retirada de la alfombra.
+**Apache 2.0.** Todo el agente de memoria local y on-prem es de código abierto — caducidad, conflictos, procedencia y recuperación `--as-of` son gratuitos, con Memanto Cloud opcional para sincronización alojada y uso compartido en equipo.
 
 No hay dependencia porque no hay nada que bloquear.
 
 ---
 
 ## Seguridad y soberanía
-
-<!-- ============================================================
-     TODO — Majid: completa esto con tu trabajo de endurecimiento. La estructura
-     es correcta; los detalles son tuyos. Los elementos marcados ⟨…⟩ requieren datos.
-     Todo lo que no puedas fundamentar hoy, elimínalo en vez de suavizarlo.
-     ============================================================ -->
 
 **Nada sale de tu máquina en modo on-prem.** Docker + Ollama, sin cuenta ni llamadas salientes. Todo el ciclo — extracción, consolidación, reconciliación e informe — se ejecuta localmente.
 
@@ -237,7 +231,7 @@ Los sustratos de almacenamiento están *debajo* de Memanto: almacenes vectoriale
 | Exportación y sincronización | `memanto memory export`, `memanto memory sync` | Exporta Markdown y sincroniza `MEMORY.md`; `--okf` crea un paquete [OKF](https://docs.memanto.ai/integrations/okf). |
 | Importación y migración | `memanto migrate` | Importa desde Mem0, Letta, Supermemory, Zep, Hindsight o un paquete OKF. |
 | Configuración | `memanto config show` | Estado de clave API, agente/sesión activa, servidor y horario. |
-| Integración de la flota | `memanto connect ...` | Claude Code, Codex, Cursor, Windsurf, Antigravity, Gemini CLI, Cline, Continue, OpenCode, Goose, Roo, GitHub Copilot, Augment. |
+| Integración de la flota | `memanto connect ...` | Claude Code, Codex, Cursor, Devin Desktop (`windsurf`), Antigravity, Cline, Continue, OpenCode, Goose, GitHub Copilot, Augment, Kimi Code, Pi. |
 
 **Tipos de memoria:** `instruction`, `fact`, `decision`, `goal`, `commitment`, `preference`, `relationship`, `context`, `event`, `learning`, `observation`, `artifact`, `error`
 
@@ -344,7 +338,7 @@ Referencia: [docs.memanto.ai/sdk/python](https://docs.memanto.ai/sdk/python).
 
 **[Memanto: Typed Semantic Memory with Information-Theoretic Retrieval for Long-Horizon Agents](https://arxiv.org/abs/2604.22085)**
 
-En benchmarks públicos de recuperación informamos 89.8% en LongMemEval y 87.1% en LoCoMo. <!-- TODO: indica aquí el modelo lector, el modelo juez y el subconjunto; deberías hacer legibles las condiciones. --> Los conjuntos de datos y el arnés están abiertos en [huggingface.co/moorcheh](https://huggingface.co/moorcheh): ejecútalos tú mismo.
+En benchmarks públicos de recuperación informamos 89.8% en LongMemEval-S y 87.1% en LoCoMo (10 conversaciones), con Gemini 3 como modelo lector, Claude Sonnet 4 como modelo juez y recuperación dinámica hasta `k=100` fragmentos (`0.05` de umbral ITS), con una sola consulta y sin LLM en la ingestión. Los conjuntos de datos y el arnés están abiertos en [huggingface.co/moorcheh](https://huggingface.co/moorcheh): ejecútalos tú mismo.
 
 Una salvedad: las puntuaciones entre proyectos no son comparables. El modelo lector, el modelo juez, el prompt del juez y el presupuesto de recuperación cambian los resultados varios puntos y las ejecuciones publicadas no comparten configuración. Considera cualquier cifra, incluida la nuestra, como orientativa. Un Agente de Memoria debería medirse por la calidad del patrimonio con el tiempo: contradicciones, obsolescencia y precisión en el mes seis.
 

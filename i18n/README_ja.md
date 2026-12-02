@@ -102,14 +102,10 @@ macOS、Linux、Windows に対応。`memanto ui` は資産全体を閲覧、検�
 
 **自分のマシンで動きます。** ローカル Docker + Ollama ならアカウントも API キーも不要で、インフラ外へ出ません。無料クラウドや自前ホストも選べ、`memanto use` で切り替え、資産を持ち運べます。
 
-**Apache 2.0。** open-core の壁、機能フラグ、席数制限、突然の撤回はありません。ロックするものがないためロックインもありません。
+**Apache 2.0。** ローカルおよびオンプレミスのメモリエージェント本体はすべてオープンソースで無料（期限切れポリシー、矛盾検出、来歴、`--as-of` 検索、OKF エクスポートを含む）。ホスト同期とチーム共有が必要な場合は Memanto Cloud を選択できます。ロックするものがないためロックインもありません。
 
 ---
 ## セキュリティと主権
-<!-- ============================================================
-     TODO — Majid: ハードニング作業に基づき記入。構造は正しい。
-     ⟨…⟩ の項目には入力が必要。裏付けられないものは弱めず削除。
-     ============================================================ -->
 **オンプレミスでは何もマシン外へ出ません。** Docker + Ollama、アカウントなし、外向き呼び出しなしで、抽出、統合、照合、ブリーフィングの全ループがローカル実行されます。
 
 **既定でスコープ分離。** 各エージェントには名前空間があり、知るべき内容だけを割り当てます。
@@ -202,7 +198,7 @@ memanto memory restore mem-123      # 戻す
 | 資産のエクスポートと同期 | `memanto memory export`, `memanto memory sync` | 構造化 Markdown を出力し `MEMORY.md` を同期。`--okf` は可搬 [OKF](https://docs.memanto.ai/integrations/okf) バンドル。 |
 | インポートと移行 | `memanto migrate` | Mem0、Letta、Supermemory、Zep、Hindsight、OKF からインポート。 |
 | 設定 | `memanto config show` | API キー、アクティブなエージェント/セッション、サーバー、予定時刻。 |
-| フリート統合 | `memanto connect ...` | Claude Code、Codex、Cursor、Windsurf、Antigravity、Gemini CLI、Cline、Continue、OpenCode、Goose、Roo、GitHub Copilot、Augment。 |
+| フリート統合 | `memanto connect ...` | Claude Code、Codex、Cursor、Devin Desktop（`windsurf`）、Antigravity、Cline、Continue、OpenCode、Goose、GitHub Copilot、Augment、Kimi Code、Pi。 |
 
 **メモリタイプ：** `instruction`, `fact`, `decision`, `goal`, `commitment`, `preference`, `relationship`, `context`, `event`, `learning`, `observation`, `artifact`, `error`
 
@@ -287,7 +283,7 @@ memanto.answer("Does Alex drink dairy?")
 ## 研究
 **[Memanto: Typed Semantic Memory with Information-Theoretic Retrieval for Long-Horizon Agents](https://arxiv.org/abs/2604.22085)**
 
-公開 recall ベンチマークでは LongMemEval 89.8%、LoCoMo 87.1% を報告しています。<!-- TODO: reader model、judge model、subset をここに記載。条件を分かりやすく示す。 --> データセットとハーネスは [huggingface.co/moorcheh](https://huggingface.co/moorcheh) で公開されています。
+公開 recall ベンチマークでは LongMemEval-S で 89.8%、LoCoMo（10 会話セット）で 87.1% を報告しています（reader model: Gemini 3、judge model: Claude Sonnet 4、動的検索上限 `k=100` チャンク・ITS 閾値 `0.05`、単一クエリ・書き込み時 LLM 不使用）。データセットとハーネスは [huggingface.co/moorcheh](https://huggingface.co/moorcheh) で公開されています。
 
 率直な注意点：これらのベンチマークのプロジェクト間スコアは比較できません。reader model、judge model、judge prompt、検索予算のいずれも数ポイント結果を動かし、公開実行に同じ設定はありません。私たちの数字を含め、方向性として扱ってください。メモリエージェントが最終的に測るべきものは recall ではなく、時間に伴う資産品質、矛盾率、古さ、6 か月時点の精度です。
 
