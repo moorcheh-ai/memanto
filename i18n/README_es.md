@@ -118,7 +118,7 @@ Esta es la parte que importará dentro de dos años, y la que todas las funcione
 
 **Se ejecuta en tu máquina.** Docker local + Ollama, sin cuenta, sin clave de API, sin que nada salga de tu infraestructura. O nube gratuita, o tu propio alojamiento. `memanto use` cambia entre ellos y el patrimonio viaja contigo.
 
-**Apache 2.0.** El agente de memoria principal es de código abierto y funciona de forma totalmente local — incluidas las políticas de caducidad, la detección de conflictos, la procedencia y la recuperación `--as-of` — con Memanto Cloud como opción para sincronización alojada y uso compartido en equipo.
+**Apache 2.0.** El agente de memoria principal es de código abierto y funciona de forma totalmente local, con Memanto Cloud como opción para sincronización alojada y uso compartido en equipo.
 
 No hay dependencia porque no hay nada que bloquear.
 

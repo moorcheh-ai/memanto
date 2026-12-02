@@ -103,7 +103,7 @@ Your agent said "we're on Postgres" in March and "we moved to MongoDB" last week
 
 ### 🔓 It's yours, all of it
 
-Your memory runs on your machine (Docker + Ollama, no account, nothing leaves). It exports as plain Markdown you can read, diff and commit. It imports from Mem0, Letta, Supermemory, Zep and Hindsight with one command. The core memory agent is Apache 2.0 open source and runs fully locally — including expiry policies, conflict detection, provenance and `--as-of` recall — with Memanto Cloud optional for hosted sync and team sharing.
+Your memory runs on your machine (Docker + Ollama, no account, nothing leaves). It exports as plain Markdown you can read, diff and commit. It imports from Mem0, Letta, Supermemory, Zep and Hindsight with one command. The core memory agent is Apache 2.0 open source and runs fully locally, with Memanto Cloud optional for hosted sync and team sharing.
 
 ---
 
