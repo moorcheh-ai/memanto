@@ -4,11 +4,25 @@
   "title": "Memanto",
   "description": "MCP server for Memanto - persistent semantic memory for any MCP-compatible agent",
   "version": "0.1.6",
+  "websiteUrl": "https://www.memanto.ai",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/moorcheh-ai/memanto/main/integrations/mcp/icon.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
   "repository": {
     "source": "github",
     "url": "https://github.com/moorcheh-ai/memanto",
     "subfolder": "integrations/mcp"
   },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.memanto.ai/mcp"
+    }
+  ],
   "packages": [
     {
       "registryType": "pypi",
