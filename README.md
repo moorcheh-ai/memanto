@@ -65,7 +65,7 @@ Or by hand:
 ```bash
 pip install memanto
 memanto login      # Memanto Cloud: approve in your browser, no key to copy
-memanto connect    # pick your tools (claude-code, cursor, codex, github-copilot… 15 tools) and the agent they share
+memanto connect    # pick your tools (claude-code, cursor, codex, github-copilot… 13 tools) and the agent they share
 ```
 
 Prefer local? Run `memanto` and pick **Memanto local** (on-prem with Docker, or a free Moorcheh key).
@@ -103,7 +103,7 @@ Your agent said "we're on Postgres" in March and "we moved to MongoDB" last week
 
 ### 🔓 It's yours, all of it
 
-Your memory runs on your machine (Docker + Ollama, no account, nothing leaves). It exports as plain Markdown you can read, diff and commit. It imports from Mem0, Letta, Supermemory, Zep and Hindsight with one command. It's fully open source, with no paid tier holding back the useful half.
+Your memory runs on your machine (Docker + Ollama, no account, nothing leaves). It exports as plain Markdown you can read, diff and commit. It imports from Mem0, Letta, Supermemory, Zep and Hindsight with one command. The core memory agent is Apache 2.0 open source and runs fully locally, with Memanto Cloud optional for hosted sync and team sharing.
 
 ---
 
@@ -134,8 +134,8 @@ Memanto does six things on its own judgment. Each one is a shipped feature with 
 
 | | |
 |---|---|
-| **Coding agents** | Claude Code · Cursor · Codex · GitHub Copilot · VS Code · Gemini CLI · Windsurf · Cline · Continue · Goose · Roo Code · OpenCode · Antigravity · Augment · Kimi Code · Grok Build · Pi |
-| **Agent frameworks** | LangChain · LangGraph · LlamaIndex · CrewAI · AG2 (AutoGen) · Google ADK · Amazon Bedrock AgentCore · Pydantic AI · NVIDIA NeMo Agent Toolkit · OpenAI SDK · Vercel AI SDK · Mastra · VoltAgent · Hermes Agent · OpenClaw · Eve · n8n |
+| **Coding agents** | Claude Code · Cursor · Codex · GitHub Copilot · VS Code · Devin Desktop (formerly Windsurf) · Cline · Continue · Goose · OpenCode · Antigravity · Augment · Kimi Code · Grok Build · Pi |
+| **Agent frameworks** | LangChain · LangGraph · LlamaIndex · CrewAI · AG2 (AutoGen) · Google ADK · Amazon Bedrock AgentCore · Pydantic AI · NVIDIA NeMo Agent Toolkit · OpenAI SDK · Vercel AI SDK · Composio · Mastra · VoltAgent · Hermes Agent · OpenClaw · Eve · n8n |
 | **Protocols & signals** | MCP server · REST API · Open Knowledge Format · Langfuse (errors and failed evals become memories) · Vapi (voice agents) |
 | **SDKs** | Python · TypeScript / Node.js · Go |
 
@@ -204,7 +204,7 @@ Memanto doesn't wrap someone else's vector database. Recall runs on **[Moorcheh]
 
 ## Proof, not adjectives
 
-**Public benchmarks** ([paper](https://arxiv.org/abs/2604.22085)): **89.8%** on LongMemEval and **87.1%** on LoCoMo, with a single retrieval query and no LLM at ingestion. Datasets and harness are open at [huggingface.co/moorcheh](https://huggingface.co/moorcheh).
+**Public benchmarks** ([paper](https://arxiv.org/abs/2604.22085)): **89.8%** on LongMemEval-S (500 questions) and **87.1%** on LoCoMo (4 reasoning categories, 10 dialogues), using Gemini 3 as reader, Claude Sonnet 4 as judge, dynamic retrieval up to `k=100` chunks (`0.05` ITS threshold), a single retrieval query, and no LLM at ingestion. Datasets and harness are open at [huggingface.co/moorcheh](https://huggingface.co/moorcheh).
 
 **Head-to-head suites** live in this repo. Each one is reproducible, and three use no LLM judge at all:
 
@@ -385,7 +385,7 @@ go get github.com/moorcheh-ai/memanto/sdks/go  # Go
 | Export & sync | `memanto memory export`, `memanto memory sync` | Export structured Markdown (`--okf` for a portable bundle), or inject standing instructions, preferences and goals into your coding agents' instruction files. |
 | Import & migration | `memanto migrate` | Import from Mem0, Letta, Supermemory, Zep, Hindsight, Langfuse or an OKF bundle. |
 | Configuration | `memanto config show`, `memanto use` | Key status, active agent and session, server settings, backend switching. |
-| Tool integration | `memanto connect ...` | Claude Code, Codex, Cursor, Windsurf, Antigravity, Gemini CLI, Cline, Continue, OpenCode, Goose, Roo, GitHub Copilot, Augment, Kimi Code, Pi, or `connect multi` for several at once. |
+| Tool integration | `memanto connect ...` | Claude Code, Codex, Cursor, Devin Desktop (`windsurf`), Antigravity, Cline, Continue, OpenCode, Goose, GitHub Copilot, Augment, Kimi Code, Pi, or `connect multi` for several at once. |
 
 ```bash
 memanto remember "User prefers concise answers" --type preference
