@@ -42,7 +42,7 @@
 
 <p align="center">
   <img alt="Accuracy vs. cost: Memanto at 83.8% for $10.86, compared with Mem0, Hindsight, Honcho, Supermemory and built-in memory" src="https://github.com/moorcheh-ai/memanto/raw/main/assets/accuracy-vs-cost.png" width="900"><br>
-  <sub>DolphinBench results. Read the <a href="https://arxiv.org/abs/2611.28231">paper</a>.</sub>
+  <sub>DolphinBench (600 tasks; complete-system comparison across different agent models — Memanto on Hermes / GPT-6-Luna, ≤6 iterations: 83.8% for $10.86). Read the <a href="https://arxiv.org/abs/2611.28231">paper</a>.</sub>
 </p>
 
 <p align="center">
@@ -267,6 +267,8 @@ Narrow recall with `--active` or `--expired`. Point-in-time recall (`--as-of`) s
 - **Auditable.** Every belief can be traced to where it entered the fleet and when. That's the difference between an auditable memory and a black box.
 - **Forgetting is a decision, not a side effect.** Expiry is policy-driven and reversible. Deletion is a separate, explicit act.
 - **Deploy it your way.** pip, Docker, Compose, systemd or Kubernetes, against cloud or on-prem. `memanto use` switches between them, and `memanto migrate to-cloud` moves your memories up to Memanto Cloud.
+
+See [Security & Data Flow](https://docs.memanto.ai/cloud/security) for hosting region, encryption, deletion semantics, and where data goes in each mode.
 
 **No lock-in, because there's nothing to lock.** `memanto memory export --okf` writes the [Open Knowledge Format](https://docs.memanto.ai/integrations/okf): plain Markdown you can read, diff, grep and commit. OKF is an open format that any framework or vendor can implement, our competitors included, on purpose. `memanto migrate` imports from Mem0, Letta, Supermemory, Zep, Hindsight, Langfuse or any OKF bundle.
 

@@ -31,7 +31,7 @@ installer that drops it into place.
 
 - Python 3.10+
 - A running [Hermes agent](https://github.com/NousResearch/hermes-agent) install
-- A [Moorcheh API key](https://console.moorcheh.ai/api-keys) (free tier: 100K ops/month)
+- A [Moorcheh API key](https://console.moorcheh.ai/api-keys) (Builder tier: 500 credits total, first 3 months free)
 
 ## Install
 

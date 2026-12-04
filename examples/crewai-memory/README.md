@@ -19,7 +19,7 @@ This directory contains a real-world example of CrewAI agents using **Memanto** 
 ## Prerequisites
 
 - Python 3.10+
-- A [Moorcheh API key](https://console.moorcheh.ai/api-keys) (free tier: 100K ops/month)
+- A [Moorcheh API key](https://console.moorcheh.ai/api-keys) (Builder tier: 500 credits total, first 3 months free)
 - An [OpenRouter API key](https://openrouter.ai/keys) (for CrewAI's LLM — free tier available)
 
 ## Setup

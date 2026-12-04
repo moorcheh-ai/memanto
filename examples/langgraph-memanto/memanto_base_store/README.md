@@ -32,7 +32,7 @@ They're not interchangeable. We use both, each for its proper job.
 ## Prerequisites
 
 * Python 3.10+
-* A [Moorcheh API key](https://console.moorcheh.ai/api-keys) (free tier: 100K ops/month)
+* A [Moorcheh API key](https://console.moorcheh.ai/api-keys) (Builder tier: 500 credits total, first 3 months free)
 * An [OpenRouter API key](https://openrouter.ai/keys) (free tier available, same provider used by the CrewAI example)
 
 ## Setup
