@@ -134,3 +134,4 @@ GitHub on [https://memanto.ai/contributor-onboard](https://memanto.ai/contributo
 - @rayulumukku
 - @goranai
 - @cmpadden
+- @realmrv
