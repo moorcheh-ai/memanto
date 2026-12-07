@@ -128,7 +128,7 @@ memanto-skills doctor                        # config + connectivity + skill rou
 
 | Env var | Default | Meaning |
 |---|---|---|
-| `MOORCHEH_API_KEY` | *(required)* | Your Moorcheh key. Free tier: 100K ops/month. |
+| `MOORCHEH_API_KEY` | *(required)* | Your Moorcheh key (Builder tier: 500 credits total, first 3 months free). |
 | `MEMANTO_AGENT_ID` | `skills-dev-profile` | The shared memory namespace. Use a stable per-developer or per-project id. |
 | `MEMANTO_RECALL_LIMIT` | `8` | How many memories to inject before a skill. |
 | `MEMANTO_MIN_SIMILARITY` | *(unset — no floor)* | Optional floor on Memanto's ITS retrieval score. Leave unset: ITS scores live on a small, non-cosine scale (top hits ≈ 0.1–0.2), and Memanto already returns relevant results only. |

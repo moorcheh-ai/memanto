@@ -28,11 +28,11 @@ MEMANTO requires a Moorcheh.ai account for the underlying **no-indexing semantic
 - **12ms context serving**: Fast enough for interactive AI conversations
 
 **Cost & Free Tier**:
-- **Start FREE**: 500 monthly credits = ~100,000 operations (no credit card required)
+- **Start FREE (Builder tier)**: 500 credits total for the first 3 months (~100,000 API calls, 20 namespaces, no credit card required)
 - **No idle costs**: True serverless - pay only for API calls, no infrastructure charges
-- **No storage fees**: Cloud-native serverless architecture (AWS Lambda, Cloud Functions)
-- **Enough for development**: Run multiple agents continuously on free tier
-- **Scale affordably**: No base fees, pay only for operations beyond free tier
+- **No storage fees**: Vector storage and namespaces are $0/month
+- **Enough for development**: Run multiple agents during evaluation on the Builder tier
+- **Scale predictably**: Upgrade to Production ($29/month + usage) when credits run out or the 3-month trial ends
 
 ### Option A: Moorcheh Cloud (Recommended for Quick Start)
 
