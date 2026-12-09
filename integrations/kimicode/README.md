@@ -8,8 +8,8 @@ The integration combines managed `AGENTS.md` instructions, the `memanto-memory` 
 
 - Python 3.10 or later.
 - Kimi Code.
-- A configured Memanto installation with an active agent (sign in to Memanto Cloud with `memanto login` / `memanto login --key mk_...`, then create and activate an agent with `memanto agent create <name>` / `memanto agent activate <name>`; `--agent-id <name>` can optionally override the agent used by MCP). Installing this package automatically installs `memanto>=0.3.0` (install `memanto-mcp` as well if you want native MCP tools instead of the CLI skill).
-- Signed in to [Memanto Cloud](https://console.memanto.ai/sign-in) via `memanto login` (or `memanto login --key mk_...`; `memanto-mcp` also accepts `MEMANTO_API_KEY` in the environment) — or Memanto local configured with `MOORCHEH_API_KEY` in `~/.memanto/.env` or on-prem via `memanto use on-prem`.
+- A configured Memanto installation with an active agent (select your backend first — `memanto login` / `memanto login --key mk_...` for Memanto Cloud, `memanto use moorcheh` for Moorcheh, or `memanto use on-prem` for on-prem — then create and activate an agent with `memanto agent create <name>` / `memanto agent activate <name>`; `--agent-id <name>` can optionally override the agent used by MCP). Installing this package automatically installs `memanto>=0.3.0` (install `memanto-mcp` as well if you want native MCP tools instead of the CLI skill).
+- Signed in to [Memanto Cloud](https://console.memanto.ai/sign-in) via `memanto login` (or `memanto login --key mk_...`; `memanto-mcp` also accepts `MEMANTO_API_KEY` in the environment) — or Memanto local selected with `memanto use moorcheh` (`MOORCHEH_API_KEY` in `~/.memanto/.env` or the environment) or `memanto use on-prem`.
 
 Install the package:
 
