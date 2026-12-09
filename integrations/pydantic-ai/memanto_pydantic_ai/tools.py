@@ -92,15 +92,27 @@ def _build_memanto_client(
             and bool(saved_cloud_key)
             and memanto_key == saved_cloud_key
         )
+        if cloud is True:
+            cloud_key = memanto_key or saved_cloud_key
+            if cloud_key:
+                return _make(cloud_key, is_cloud=True, fallback_url=saved_url)
+            raise ValueError(
+                "No Memanto Cloud API key found: pass api_key=..., set MEMANTO_API_KEY "
+                "(https://console.memanto.ai), or run `memanto login`."
+            )
         if cloud is False:
             if backend == Backend.ON_PREM and cm.config_file.exists():
                 return build_client()
             local_key = moorcheh_key or saved_moorcheh_key
             if local_key:
                 return _make(local_key, is_cloud=False)
-        if memanto_key and not is_dormant_saved_key and cloud is not False:
+            raise ValueError(
+                "No local Memanto credentials found: pass api_key=..., set MOORCHEH_API_KEY, "
+                "or configure on-prem with `memanto use on-prem`."
+            )
+        if memanto_key and not is_dormant_saved_key:
             return _make(memanto_key, is_cloud=True, fallback_url=saved_url)
-        if (backend == Backend.MEMANTO_CLOUD or cloud is True) and cloud is not False:
+        if backend == Backend.MEMANTO_CLOUD:
             if saved_cloud_key:
                 return _make(saved_cloud_key, is_cloud=True, fallback_url=saved_url)
             try:

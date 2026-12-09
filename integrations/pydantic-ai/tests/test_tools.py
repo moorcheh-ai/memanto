@@ -310,6 +310,14 @@ def test_memanto_setup_moorcheh_mk_key_stays_local(monkeypatch, tmp_path):
     explicit_cloud = MemantoSetup(api_key="mk_cloud_key", cloud=True).client
     assert isinstance(explicit_cloud, HostedClient)
 
+    with pytest.raises(ValueError, match="Memanto Cloud API key"):
+        MemantoSetup(cloud=True)
+
+    monkeypatch.delenv("MOORCHEH_API_KEY", raising=False)
+    monkeypatch.setenv("MEMANTO_API_KEY", "mk_cloud_key")
+    with pytest.raises(ValueError, match="local Memanto credentials"):
+        MemantoSetup(cloud=False)
+
 
 def test_memanto_setup_saved_cloud_key_does_not_leak_into_env_across_calls(
     monkeypatch, tmp_path
