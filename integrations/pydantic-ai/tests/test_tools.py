@@ -1,4 +1,5 @@
 import logging
+import os
 from unittest.mock import MagicMock
 
 import pytest
@@ -301,6 +302,35 @@ def test_memanto_setup_moorcheh_mk_key_stays_local(monkeypatch, tmp_path):
     client = MemantoSetup().client
     assert isinstance(client, SdkClient)
     assert not isinstance(client, HostedClient)
+
+    explicit_local = MemantoSetup(api_key="mk_moorcheh_key").client
+    assert isinstance(explicit_local, SdkClient)
+    assert not isinstance(explicit_local, HostedClient)
+
+    explicit_cloud = MemantoSetup(api_key="mk_cloud_key", cloud=True).client
+    assert isinstance(explicit_cloud, HostedClient)
+
+
+def test_memanto_setup_saved_cloud_key_does_not_leak_into_env_across_calls(
+    monkeypatch, tmp_path
+):
+    from memanto.cli.client.hosted_client import HostedClient
+    from memanto.cli.client.sdk_client import SdkClient
+
+    config_dir = tmp_path / ".memanto"
+    config_dir.mkdir()
+    (config_dir / "config.yaml").write_text("memanto:\n  backend: moorcheh\n")
+    (config_dir / ".env").write_text("MEMANTO_API_KEY=mk_saved_cloud_key\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.delenv("MEMANTO_API_KEY", raising=False)
+    monkeypatch.setenv("MOORCHEH_API_KEY", "mch_local_key")
+
+    first = MemantoSetup().client
+    second = MemantoSetup().client
+    assert isinstance(first, SdkClient) and not isinstance(first, HostedClient)
+    assert isinstance(second, SdkClient) and not isinstance(second, HostedClient)
+    assert "MEMANTO_API_KEY" not in os.environ
 
 
 def test_memanto_setup_respects_on_prem_with_dormant_saved_cloud_key(

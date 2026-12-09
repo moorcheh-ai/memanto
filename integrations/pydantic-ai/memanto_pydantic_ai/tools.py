@@ -42,7 +42,9 @@ DEFAULT_MEMORY_PREFIX = (
 _INSTRUCTIONS_CACHE_SIZE = 256
 
 
-def _build_memanto_client(api_key: str | None = None) -> SdkClient:
+def _build_memanto_client(
+    api_key: str | None = None, *, cloud: bool | None = None
+) -> SdkClient:
     """Resolve credentials from *api_key*, ``MEMANTO_API_KEY``, ``~/.memanto``, or ``MOORCHEH_API_KEY``."""
     from dotenv import dotenv_values
 
@@ -51,58 +53,78 @@ def _build_memanto_client(api_key: str | None = None) -> SdkClient:
     from memanto.cli.client.hosted_client import HostedClient
     from memanto.cli.config.manager import ConfigManager
 
-    def _make(key: str, *, cloud: bool) -> SdkClient:
-        if SdkClient is not _ORIG_SDK_CLIENT or not cloud:
+    caller_env = {
+        var: os.environ.get(var)
+        for var in ("MEMANTO_API_KEY", "MOORCHEH_API_KEY", "MEMANTO_API_URL")
+    }
+    memanto_key = (caller_env["MEMANTO_API_KEY"] or "").strip()
+    moorcheh_key = (caller_env["MOORCHEH_API_KEY"] or "").strip()
+    caller_url = (caller_env["MEMANTO_API_URL"] or "").strip()
+
+    def _make(key: str, *, is_cloud: bool, fallback_url: str = "") -> SdkClient:
+        if SdkClient is not _ORIG_SDK_CLIENT or not is_cloud:
             return SdkClient(api_key=key)
-        base_url = os.environ.get("MEMANTO_API_URL", "").strip()
+        base_url = caller_url or fallback_url
         return HostedClient(key, base_url=base_url) if base_url else HostedClient(key)
 
     if api_key is not None and api_key.strip():
         cleaned = api_key.strip()
-        return _make(cleaned, cloud=cleaned.startswith("mk_"))
+        is_cloud = (
+            cloud if cloud is not None else bool(memanto_key and cleaned == memanto_key)
+        )
+        return _make(cleaned, is_cloud=is_cloud)
 
-    memanto_key = os.environ.get("MEMANTO_API_KEY", "").strip()
-    moorcheh_key = os.environ.get("MOORCHEH_API_KEY", "").strip()
-    caller_url = os.environ.get("MEMANTO_API_URL", "").strip()
-    cm = ConfigManager()
-    if memanto_key:
-        os.environ["MEMANTO_API_KEY"] = memanto_key
-    if moorcheh_key:
-        os.environ["MOORCHEH_API_KEY"] = moorcheh_key
-    if caller_url:
-        os.environ["MEMANTO_API_URL"] = caller_url
-    backend = cm.get_backend()
-    saved_cloud_key = (
-        (dotenv_values(cm.env_file).get("MEMANTO_API_KEY") or "").strip()
-        if cm.env_file.exists()
-        else ""
-    )
-    is_dormant_saved_key = (
-        cm.config_file.exists()
-        and backend == Backend.ON_PREM
-        and bool(saved_cloud_key)
-        and memanto_key == saved_cloud_key
-    )
-    if memanto_key and not is_dormant_saved_key:
-        return _make(memanto_key, cloud=True)
-    if backend == Backend.MEMANTO_CLOUD:
-        if saved_cloud_key:
-            return _make(saved_cloud_key, cloud=True)
+    try:
+        cm = ConfigManager()
+        for var, val in caller_env.items():
+            if val is None:
+                os.environ.pop(var, None)
+            else:
+                os.environ[var] = val
+        backend = cm.get_backend()
+        env_vals = dotenv_values(cm.env_file) if cm.env_file.exists() else {}
+        saved_cloud_key = (env_vals.get("MEMANTO_API_KEY") or "").strip()
+        saved_moorcheh_key = (env_vals.get("MOORCHEH_API_KEY") or "").strip()
+        saved_url = (env_vals.get("MEMANTO_API_URL") or "").strip()
+        is_dormant_saved_key = (
+            cm.config_file.exists()
+            and backend != Backend.MEMANTO_CLOUD
+            and bool(saved_cloud_key)
+            and memanto_key == saved_cloud_key
+        )
+        if cloud is False:
+            if backend == Backend.ON_PREM and cm.config_file.exists():
+                return build_client()
+            local_key = moorcheh_key or saved_moorcheh_key
+            if local_key:
+                return _make(local_key, is_cloud=False)
+        if memanto_key and not is_dormant_saved_key and cloud is not False:
+            return _make(memanto_key, is_cloud=True, fallback_url=saved_url)
+        if (backend == Backend.MEMANTO_CLOUD or cloud is True) and cloud is not False:
+            if saved_cloud_key:
+                return _make(saved_cloud_key, is_cloud=True, fallback_url=saved_url)
+            try:
+                return build_client()
+            except AuthenticationError:
+                pass
+        if backend == Backend.ON_PREM and cm.config_file.exists():
+            return build_client()
+        local_key = moorcheh_key or saved_moorcheh_key
+        if local_key:
+            return _make(local_key, is_cloud=False)
         try:
             return build_client()
         except AuthenticationError:
-            pass
-    if backend == Backend.ON_PREM and cm.config_file.exists():
-        return build_client()
-    if moorcheh_key:
-        return _make(moorcheh_key, cloud=False)
-    try:
-        return build_client()
-    except AuthenticationError:
-        raise ValueError(
-            "No Memanto API key found: pass api_key=..., set MEMANTO_API_KEY "
-            "(https://console.memanto.ai) or MOORCHEH_API_KEY, or run `memanto login`."
-        )
+            raise ValueError(
+                "No Memanto API key found: pass api_key=..., set MEMANTO_API_KEY "
+                "(https://console.memanto.ai) or MOORCHEH_API_KEY, or run `memanto login`."
+            )
+    finally:
+        for var, val in caller_env.items():
+            if val is None:
+                os.environ.pop(var, None)
+            else:
+                os.environ[var] = val
 
 
 class MemantoSetup:
@@ -116,8 +138,10 @@ class MemantoSetup:
     ``MemantoSetup`` per Memanto agent (for example, one per end user).
     """
 
-    def __init__(self, api_key: str | None = None) -> None:
-        self.client = _build_memanto_client(api_key)
+    def __init__(
+        self, api_key: str | None = None, *, cloud: bool | None = None
+    ) -> None:
+        self.client = _build_memanto_client(api_key, cloud=cloud)
 
     def setup(
         self,

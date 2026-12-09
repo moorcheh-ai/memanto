@@ -16,7 +16,7 @@ Memory lives in a real Memanto agent, so you can read, edit, and audit everythin
 
 ## Install
 
-Requires Python 3.10+. Installs `pydantic-ai-slim` 2.0+ and `memanto` 0.2.21+.
+Requires Python 3.10+. Installs `pydantic-ai-slim` 2.0+ and `memanto` 0.3.0+.
 
 ```bash
 pip install memanto-pydantic-ai "pydantic-ai-slim[openai]"   # or the extra for your model provider, or full `pydantic-ai`
@@ -24,7 +24,7 @@ export MEMANTO_API_KEY=mk_xxxxxxxxxxxxxxxxxx                 # from https://cons
 export OPENAI_API_KEY=sk-...                                 # for the openai:gpt-4o model below
 ```
 
-> Using Memanto local instead of Memanto Cloud? Set `MOORCHEH_API_KEY` ([console.moorcheh.ai/api-keys](https://console.moorcheh.ai/api-keys)) or configure on-prem with `memanto use on-prem`.
+> Using Memanto local instead of Memanto Cloud? Unset `MEMANTO_API_KEY` and set `MOORCHEH_API_KEY` ([console.moorcheh.ai/api-keys](https://console.moorcheh.ai/api-keys)) or configure on-prem with `memanto use on-prem`.
 
 ## Use it
 
@@ -87,7 +87,7 @@ Cache the result per user in a long-running app rather than calling `setup` on e
 
 ## API
 
-`MemantoSetup(api_key=None)`: creates or reuses a Memanto agent and activates a session. Reads `MEMANTO_API_KEY` (from [console.memanto.ai](https://console.memanto.ai)), the active `~/.memanto` login (`memanto login`), or `MOORCHEH_API_KEY` when `api_key` is omitted.
+`MemantoSetup(api_key=None, *, cloud=None)`: creates or reuses a Memanto agent and activates a session. Reads `MEMANTO_API_KEY` (from [console.memanto.ai](https://console.memanto.ai)), the active `~/.memanto` login (`memanto login`), or `MOORCHEH_API_KEY` when `api_key` is omitted. Pass `cloud=True` when supplying a Memanto Cloud key directly via `api_key=...`.
 - `.setup(agent_id, pattern="tool", description=None, duration_hours=6)` → a Memanto client with an active session for `agent_id`. Sessions renew automatically while in use.
 - `.teardown(agent_id)`: deactivates the session.
 
