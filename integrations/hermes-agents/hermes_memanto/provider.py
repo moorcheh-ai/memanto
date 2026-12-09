@@ -383,10 +383,26 @@ class _MemantoClient:
                 self._last_refresh = now
                 self._ready = False
                 self._retry_after = 0.0
+                self._client.session_token = None
                 self.ensure_session()
                 return self._ready
         except Exception:
             logger.debug("Auto-refresh activation failed", exc_info=True)
+            return False
+
+    def _has_valid_saved_session(self) -> bool:
+        if not getattr(self._client, "session_token", None):
+            return False
+        validate = getattr(self._client, "_get_validated_session_for_agent", None)
+        if not callable(validate):
+            return True
+        try:
+            validate(self._agent_id)
+            token = getattr(self._client, "session_token", None)
+            if isinstance(token, str) and token:
+                self.save_token(token)
+            return True
+        except Exception:
             return False
 
     def _is_refreshable_auth_error(self, error: Exception) -> bool:
@@ -455,14 +471,18 @@ class _MemantoClient:
                         )
                     except AgentAlreadyExistsError:
                         pass  # race: another caller created it
-                res = self._client.activate_agent(
-                    self._agent_id,
-                    duration_hours=self._session_duration_hours,
-                )
-                if isinstance(res, dict):
-                    token = res.get("session_token")
-                    if token:
-                        self.save_token(token)
+                if not (
+                    getattr(self, "_is_cloud", False)
+                    and self._has_valid_saved_session()
+                ):
+                    res = self._client.activate_agent(
+                        self._agent_id,
+                        duration_hours=self._session_duration_hours,
+                    )
+                    if isinstance(res, dict):
+                        token = res.get("session_token")
+                        if token:
+                            self.save_token(token)
                 self._ready = True
                 self._retry_after = 0.0
             except Exception:
