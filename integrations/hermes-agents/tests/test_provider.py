@@ -105,9 +105,17 @@ def provider(monkeypatch, tmp_path):
 
 
 def test_is_available_false_without_api_key(monkeypatch):
+    monkeypatch.delenv("MEMANTO_API_KEY", raising=False)
     monkeypatch.delenv("MOORCHEH_API_KEY", raising=False)
     p = MemantoMemoryProvider()
     assert p.is_available() is False
+
+
+def test_is_available_true_with_memanto_api_key(monkeypatch):
+    monkeypatch.setenv("MEMANTO_API_KEY", "mk_test_key")
+    monkeypatch.delenv("MOORCHEH_API_KEY", raising=False)
+    p = MemantoMemoryProvider()
+    assert p.is_available() is True
 
 
 def test_is_available_false_when_import_missing(monkeypatch):
@@ -539,7 +547,8 @@ def test_get_config_schema(provider):
     assert "api_key" in keys and "agent_id" in keys
     api_field = next(f for f in schema if f["key"] == "api_key")
     assert api_field["secret"] is True
-    assert api_field["env_var"] == "MOORCHEH_API_KEY"
+    assert api_field["env_var"] == "MEMANTO_API_KEY"
+    assert api_field["url"] == "https://console.memanto.ai/sign-in"
 
 
 def test_system_prompt_block_mentions_agent(provider):
@@ -597,6 +606,45 @@ def test_memanto_client_token_persistence(tmp_path):
     client2.set_profile_path(str(tmp_path))
     assert client2._ready is True
     assert client2._client.session_token == "token-abc"
+
+    # On Memanto Cloud (mk_ key), a saved local token must not mark _ready True
+    # before ensure_session() verifies/creates the Cloud agent.
+    cloud_client = _MemantoClient("mk_cloud_key", "agent-1")
+    cloud_client._client = MagicMock()
+    cloud_client.set_profile_path(str(tmp_path))
+    assert cloud_client._ready is False
+
+    # Once ensure_session() verifies the Cloud agent exists, a valid saved
+    # session is reused without calling activate_agent().
+    cloud_client.ensure_session()
+    assert cloud_client._ready is True
+    cloud_client._client.get_agent.assert_called_once_with("agent-1")
+    cloud_client._client.activate_agent.assert_not_called()
+
+    # If the saved session is invalid, ensure_session() falls back to activate_agent().
+    cloud_client_expired = _MemantoClient("mk_cloud_key", "agent-1")
+    cloud_client_expired._client = MagicMock()
+    cloud_client_expired._client._get_validated_session_for_agent.side_effect = (
+        InvalidSessionTokenError("expired")
+    )
+    cloud_client_expired._client.activate_agent.return_value = {
+        "session_token": "fresh-token"
+    }
+    cloud_client_expired.set_profile_path(str(tmp_path))
+    cloud_client_expired.ensure_session()
+    assert cloud_client_expired._ready is True
+    cloud_client_expired._client.activate_agent.assert_called_once()
+    assert (tmp_path / ".memanto_session_token").read_text() == "fresh-token"
+
+
+def test_memanto_client_moorcheh_mk_key_stays_local(monkeypatch):
+    from hermes_memanto.provider import _MemantoClient
+
+    monkeypatch.delenv("MEMANTO_API_KEY", raising=False)
+    monkeypatch.setenv("MOORCHEH_API_KEY", "mk_moorcheh_local_key")
+    assert _MemantoClient._is_cloud_api_key("mk_moorcheh_local_key") is False
+    monkeypatch.setenv("MEMANTO_API_KEY", "mk_memanto_cloud_key")
+    assert _MemantoClient._is_cloud_api_key("mk_memanto_cloud_key") is True
 
 
 def test_memanto_client_auto_refresh_on_expiration(tmp_path):
