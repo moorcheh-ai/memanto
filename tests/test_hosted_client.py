@@ -152,6 +152,35 @@ def test_batch_remember_returns_server_result(active, api):
     assert api.last_json() == {"memories": [{"content": "c"}], "source": "claude-code"}
 
 
+def test_batch_remember_serializes_datetime_fields(active, api):
+    from datetime import datetime, timezone
+
+    body = {
+        "total_submitted": 1,
+        "successful": 1,
+        "failed": 0,
+        "results": [{"id": "x"}],
+    }
+    api.routes[("POST", f"/agents/{AGENT}/batch-remember")] = body
+    ts = datetime(2026, 12, 2, 12, 30, 0, tzinfo=timezone.utc)
+
+    result = active.batch_remember(
+        AGENT,
+        [{"content": "c", "created_at": ts, "updated_at": ts}],
+    )
+
+    assert result == body
+    assert api.last_json() == {
+        "memories": [
+            {
+                "content": "c",
+                "created_at": "2026-12-02T12:30:00+00:00",
+                "updated_at": "2026-12-02T12:30:00+00:00",
+            }
+        ]
+    }
+
+
 def test_recall_drops_unset_filters_and_maps_response(active, api):
     api.routes[("POST", f"/agents/{AGENT}/recall")] = {
         "agent_id": AGENT,
