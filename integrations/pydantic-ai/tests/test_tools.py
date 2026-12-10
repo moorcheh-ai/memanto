@@ -1,4 +1,5 @@
 import logging
+import os
 from unittest.mock import MagicMock
 
 import pytest
@@ -191,6 +192,7 @@ def _retry_prompts(messages):
         for message in messages
         for part in message.parts
         if isinstance(part, RetryPromptPart)
+        or getattr(part, "outcome", None) == "retried"
     ]
 
 
@@ -273,14 +275,92 @@ def test_backend_errors_still_raise():
         _run_agent(client, ("memanto_recall", {"query": "q"}))
 
 
-def test_memanto_setup_reads_api_key_from_env(monkeypatch):
+def test_memanto_setup_reads_api_key_from_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.delenv("MEMANTO_API_KEY", raising=False)
     monkeypatch.setenv("MOORCHEH_API_KEY", "env_key")
     assert MemantoSetup().client.api_key == "env_key"
 
 
-def test_memanto_setup_without_api_key_raises(monkeypatch):
+def test_memanto_setup_reads_memanto_api_key_from_env(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("MEMANTO_API_KEY", "mk_cloud_key")
     monkeypatch.delenv("MOORCHEH_API_KEY", raising=False)
-    with pytest.raises(ValueError, match="MOORCHEH_API_KEY"):
+    assert MemantoSetup().client.api_key == "mk_cloud_key"
+
+
+def test_memanto_setup_moorcheh_mk_key_stays_local(monkeypatch, tmp_path):
+    from memanto.cli.client.hosted_client import HostedClient
+    from memanto.cli.client.sdk_client import SdkClient
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.delenv("MEMANTO_API_KEY", raising=False)
+    monkeypatch.setenv("MOORCHEH_API_KEY", "mk_moorcheh_key")
+    client = MemantoSetup().client
+    assert isinstance(client, SdkClient)
+    assert not isinstance(client, HostedClient)
+
+    explicit_local = MemantoSetup(api_key="mk_moorcheh_key").client
+    assert isinstance(explicit_local, SdkClient)
+    assert not isinstance(explicit_local, HostedClient)
+
+    explicit_cloud = MemantoSetup(api_key="mk_cloud_key", cloud=True).client
+    assert isinstance(explicit_cloud, HostedClient)
+
+    with pytest.raises(ValueError, match="Memanto Cloud API key"):
+        MemantoSetup(cloud=True)
+
+    monkeypatch.delenv("MOORCHEH_API_KEY", raising=False)
+    monkeypatch.setenv("MEMANTO_API_KEY", "mk_cloud_key")
+    with pytest.raises(ValueError, match="local Memanto credentials"):
+        MemantoSetup(cloud=False)
+
+
+def test_memanto_setup_saved_cloud_key_does_not_leak_into_env_across_calls(
+    monkeypatch, tmp_path
+):
+    from memanto.cli.client.hosted_client import HostedClient
+    from memanto.cli.client.sdk_client import SdkClient
+
+    config_dir = tmp_path / ".memanto"
+    config_dir.mkdir()
+    (config_dir / "config.yaml").write_text("memanto:\n  backend: moorcheh\n")
+    (config_dir / ".env").write_text("MEMANTO_API_KEY=mk_saved_cloud_key\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.delenv("MEMANTO_API_KEY", raising=False)
+    monkeypatch.setenv("MOORCHEH_API_KEY", "mch_local_key")
+
+    first = MemantoSetup().client
+    second = MemantoSetup().client
+    assert isinstance(first, SdkClient) and not isinstance(first, HostedClient)
+    assert isinstance(second, SdkClient) and not isinstance(second, HostedClient)
+    assert "MEMANTO_API_KEY" not in os.environ
+
+
+def test_memanto_setup_respects_on_prem_with_dormant_saved_cloud_key(
+    monkeypatch, tmp_path
+):
+    config_dir = tmp_path / ".memanto"
+    config_dir.mkdir()
+    (config_dir / "config.yaml").write_text("memanto:\n  backend: on-prem\n")
+    (config_dir / ".env").write_text("MEMANTO_API_KEY=mk_dormant_saved_key\n")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("MEMANTO_API_KEY", "mk_dormant_saved_key")
+    monkeypatch.delenv("MOORCHEH_API_KEY", raising=False)
+    assert MemantoSetup().client.api_key == "on-prem"
+
+
+def test_memanto_setup_without_api_key_raises(monkeypatch, tmp_path):
+    monkeypatch.delenv("MEMANTO_API_KEY", raising=False)
+    monkeypatch.delenv("MOORCHEH_API_KEY", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    with pytest.raises(ValueError, match="MEMANTO_API_KEY|MOORCHEH_API_KEY"):
         MemantoSetup()
 
 

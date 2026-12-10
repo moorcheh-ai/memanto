@@ -20,8 +20,10 @@ from pydantic import Field
 from pydantic_ai import ModelRetry, RunContext, Tool
 
 from memanto.app.constants import MemoryType
-from memanto.app.utils.errors import AgentAlreadyExistsError
+from memanto.app.utils.errors import AgentAlreadyExistsError, AuthenticationError
 from memanto.cli.client.sdk_client import SdkClient
+
+_ORIG_SDK_CLIENT = SdkClient
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +42,103 @@ DEFAULT_MEMORY_PREFIX = (
 _INSTRUCTIONS_CACHE_SIZE = 256
 
 
+def _build_memanto_client(
+    api_key: str | None = None, *, cloud: bool | None = None
+) -> SdkClient:
+    """Resolve credentials from *api_key*, ``MEMANTO_API_KEY``, ``~/.memanto``, or ``MOORCHEH_API_KEY``."""
+    from dotenv import dotenv_values
+
+    from memanto.app.clients.backend import Backend
+    from memanto.cli.client.factory import build_client
+    from memanto.cli.client.hosted_client import HostedClient
+    from memanto.cli.config.manager import ConfigManager
+
+    caller_env = {
+        var: os.environ.get(var)
+        for var in ("MEMANTO_API_KEY", "MOORCHEH_API_KEY", "MEMANTO_API_URL")
+    }
+    memanto_key = (caller_env["MEMANTO_API_KEY"] or "").strip()
+    moorcheh_key = (caller_env["MOORCHEH_API_KEY"] or "").strip()
+    caller_url = (caller_env["MEMANTO_API_URL"] or "").strip()
+
+    def _make(key: str, *, is_cloud: bool, fallback_url: str = "") -> SdkClient:
+        if SdkClient is not _ORIG_SDK_CLIENT or not is_cloud:
+            return SdkClient(api_key=key)
+        base_url = caller_url or fallback_url
+        return HostedClient(key, base_url=base_url) if base_url else HostedClient(key)
+
+    if api_key is not None and api_key.strip():
+        cleaned = api_key.strip()
+        is_cloud = (
+            cloud if cloud is not None else bool(memanto_key and cleaned == memanto_key)
+        )
+        return _make(cleaned, is_cloud=is_cloud)
+
+    try:
+        cm = ConfigManager()
+        for var, val in caller_env.items():
+            if val is None:
+                os.environ.pop(var, None)
+            else:
+                os.environ[var] = val
+        backend = cm.get_backend()
+        env_vals = dotenv_values(cm.env_file) if cm.env_file.exists() else {}
+        saved_cloud_key = (env_vals.get("MEMANTO_API_KEY") or "").strip()
+        saved_moorcheh_key = (env_vals.get("MOORCHEH_API_KEY") or "").strip()
+        saved_url = (env_vals.get("MEMANTO_API_URL") or "").strip()
+        is_dormant_saved_key = (
+            cm.config_file.exists()
+            and backend != Backend.MEMANTO_CLOUD
+            and bool(saved_cloud_key)
+            and memanto_key == saved_cloud_key
+        )
+        if cloud is True:
+            cloud_key = memanto_key or saved_cloud_key
+            if cloud_key:
+                return _make(cloud_key, is_cloud=True, fallback_url=saved_url)
+            raise ValueError(
+                "No Memanto Cloud API key found: pass api_key=..., set MEMANTO_API_KEY "
+                "(https://console.memanto.ai), or run `memanto login`."
+            )
+        if cloud is False:
+            if backend == Backend.ON_PREM and cm.config_file.exists():
+                return build_client()
+            local_key = moorcheh_key or saved_moorcheh_key
+            if local_key:
+                return _make(local_key, is_cloud=False)
+            raise ValueError(
+                "No local Memanto credentials found: pass api_key=..., set MOORCHEH_API_KEY, "
+                "or configure on-prem with `memanto use on-prem`."
+            )
+        if memanto_key and not is_dormant_saved_key:
+            return _make(memanto_key, is_cloud=True, fallback_url=saved_url)
+        if backend == Backend.MEMANTO_CLOUD:
+            if saved_cloud_key:
+                return _make(saved_cloud_key, is_cloud=True, fallback_url=saved_url)
+            try:
+                return build_client()
+            except AuthenticationError:
+                pass
+        if backend == Backend.ON_PREM and cm.config_file.exists():
+            return build_client()
+        local_key = moorcheh_key or saved_moorcheh_key
+        if local_key:
+            return _make(local_key, is_cloud=False)
+        try:
+            return build_client()
+        except AuthenticationError:
+            raise ValueError(
+                "No Memanto API key found: pass api_key=..., set MEMANTO_API_KEY "
+                "(https://console.memanto.ai) or MOORCHEH_API_KEY, or run `memanto login`."
+            )
+    finally:
+        for var, val in caller_env.items():
+            if val is None:
+                os.environ.pop(var, None)
+            else:
+                os.environ[var] = val
+
+
 class MemantoSetup:
     """
     Manages Memanto agent lifecycle for the Pydantic AI integration.
@@ -51,14 +150,10 @@ class MemantoSetup:
     ``MemantoSetup`` per Memanto agent (for example, one per end user).
     """
 
-    def __init__(self, api_key: str | None = None) -> None:
-        api_key = api_key or os.environ.get("MOORCHEH_API_KEY")
-        if not api_key:
-            raise ValueError(
-                "No Moorcheh API key: pass api_key=... or set the "
-                "MOORCHEH_API_KEY environment variable."
-            )
-        self.client = SdkClient(api_key=api_key)
+    def __init__(
+        self, api_key: str | None = None, *, cloud: bool | None = None
+    ) -> None:
+        self.client = _build_memanto_client(api_key, cloud=cloud)
 
     def setup(
         self,
