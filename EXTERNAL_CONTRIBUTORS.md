@@ -135,3 +135,4 @@ GitHub on [https://memanto.ai/contributor-onboard](https://memanto.ai/contributo
 - @goranai
 - @cmpadden
 - @realmrv
+- @origenstech
