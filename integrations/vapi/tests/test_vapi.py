@@ -22,6 +22,8 @@ from memanto_vapi.memory import (
 )
 
 from memanto.app.utils.errors import AgentNotFoundError, SessionExpiredError
+from memanto.cli.client.hosted_client import HostedClient
+from memanto.cli.client.sdk_client import SdkClient
 
 SECRET = "webhook-secret"
 CALLER = {"number": "+15551234567"}
@@ -522,7 +524,7 @@ def test_retried_end_of_call_report_is_not_learned_twice(extraction):
 
     assert len(seen) == 1
     assert len(fake.all_kwargs("batch_remember")) == 1
-    assert fake.all_kwargs("recall")[-1]["tags"] == ["retained-call-9"]
+    assert fake.all_kwargs("recall_recent")[-1]["tags"] == ["call-call-9"]
 
 
 @pytest.mark.parametrize("summary", ["", "   ", "Short call."])
@@ -557,7 +559,10 @@ def test_backend_failure_after_call_does_not_fail_webhook(extraction):
 
 
 def test_long_call_leaves_room_for_the_vapi_notes_message(extraction):
-    """The extractor rejects more than 200 messages, notes message included."""
+    """The extractor rejects more than 200 messages; two slots stay free.
+
+    One holds the notes message, the other the focus on Memanto Cloud.
+    """
     _, seen = extraction
     long_call = [
         {"role": "user" if i % 2 else "assistant", "content": f"turn {i}"}
@@ -568,10 +573,10 @@ def test_long_call_leaves_room_for_the_vapi_notes_message(extraction):
         post(client, end_of_call(long_call, summary="Long call."))
 
     messages = seen[0]["messages"]
-    assert len(messages) == 200
+    assert len(messages) == 199
     assert messages[-1]["role"] == "system"
     assert messages[-1]["content"].startswith("Vapi call summary:")
-    assert messages[0]["content"] == "turn 201"
+    assert messages[0]["content"] == "turn 202"
 
 
 def test_recall_keeps_rows_that_have_no_id():
@@ -668,4 +673,118 @@ def test_caller_summary_only_retry_is_not_retained_twice(extraction):
     assert summary["type"] == "event"
     assert summary["content"] == "Opening hours confirmed."
     assert summary["tags"][0] == memory.caller_tag("number:+15551234567")
-    assert fake.all_kwargs("recall")[-1]["tags"] == ["retained-call-9"]
+    assert fake.all_kwargs("recall_recent")[-1]["tags"] == ["call-call-9"]
+
+
+def test_extractor_is_told_what_was_saved_mid_call(extraction):
+    """Facts the agent saved during the call are listed so they aren't stored twice."""
+    outputs, seen = extraction
+    outputs[SHARED_EXTRACTION_FOCUS] = []
+    fake = FakeClient()
+    fake.memories = [
+        row("m1", ["vapi", "call-call-9"], content="Weekend hours are 10-4"),
+        row("m2", ["vapi", "call-other"], content="From another call"),
+    ]
+    with TestClient(create_app(shared_memory(fake), secret=SECRET)) as client:
+        post(client, end_of_call(CONVERSATION))
+
+    note = seen[0]["messages"][-1]
+    assert note["role"] == "system"
+    assert note["content"] == (
+        "Already saved during this call; do not extract these again:\n"
+        "- Weekend hours are 10-4"
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Memanto Cloud
+# --------------------------------------------------------------------------- #
+
+
+class FakeCloudClient(FakeClient, HostedClient):
+    """A HostedClient at the network boundary: extraction runs on the server."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.cloud_candidates: list[dict[str, Any]] | Exception = []
+
+    def _get_moorcheh(self) -> object:
+        raise AssertionError("Memanto Cloud has no local Moorcheh client")
+
+    def extract_memories_from_conversation(self, **kwargs: Any) -> dict[str, Any]:
+        self._record("extract_memories_from_conversation", **kwargs)
+        if isinstance(self.cloud_candidates, Exception):
+            raise self.cloud_candidates
+        return {"dry_run": True, "candidates": self.cloud_candidates}
+
+
+def test_cloud_extraction_runs_on_the_server_and_stays_private():
+    fake = FakeCloudClient()
+    fake.cloud_candidates = [
+        {**candidate("Lives at 12 Oak St", "fact"), "source": "conversation"}
+    ]
+    memory = caller_memory(fake)
+    with TestClient(create_app(memory, secret=SECRET)) as client:
+        post(client, end_of_call(CONVERSATION))
+
+    (request,) = fake.all_kwargs("extract_memories_from_conversation")
+    assert request["dry_run"] is True
+    assert request["messages"][0] == {
+        "role": "system",
+        "content": CALLER_EXTRACTION_FOCUS,
+    }
+    assert request["messages"][1]["content"] == "Hi, how can I help?"
+    (stored,) = fake.all_kwargs("batch_remember")[0]["memories"]
+    assert stored["content"] == "Lives at 12 Oak St"
+    assert stored["source"] == "vapi"
+    assert stored["tags"][0] == memory.caller_tag("number:+15551234567")
+
+
+@pytest.mark.parametrize(
+    ("error", "logged"),
+    [
+        (
+            ConnectionError(
+                "Memanto Cloud error (HTTP 502): Memory extraction "
+                "did not return valid JSON"
+            ),
+            False,
+        ),
+        (ConnectionError("Memanto Cloud error (HTTP 503): unavailable"), True),
+    ],
+)
+def test_cloud_extraction_failures_store_nothing(caplog, error, logged):
+    """Nothing to learn is routine; a server outage is logged as a failure."""
+    fake = FakeCloudClient()
+    fake.cloud_candidates = error
+    with TestClient(create_app(shared_memory(fake), secret=SECRET)) as client:
+        post(client, end_of_call(CONVERSATION))
+    assert "batch_remember" not in fake.names()
+    assert ("Failed to retain Vapi call" in caplog.text) is logged
+
+
+@pytest.mark.parametrize(
+    ("env", "expected"),
+    [
+        ({"MEMANTO_API_KEY": "mk_cloud", "MOORCHEH_API_KEY": "local"}, HostedClient),
+        ({"MOORCHEH_API_KEY": "local"}, SdkClient),
+    ],
+)
+def test_serve_uses_cloud_when_memanto_key_is_set(monkeypatch, env, expected):
+    from memanto_vapi.__main__ import _client
+
+    for name in ("MEMANTO_API_KEY", "MEMANTO_API_URL", "MOORCHEH_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    client = _client()
+    assert type(client) is expected
+
+
+def test_serve_without_any_key_exits(monkeypatch):
+    from memanto_vapi.__main__ import _client
+
+    monkeypatch.delenv("MEMANTO_API_KEY", raising=False)
+    monkeypatch.delenv("MOORCHEH_API_KEY", raising=False)
+    with pytest.raises(SystemExit, match="MEMANTO_API_KEY"):
+        _client()

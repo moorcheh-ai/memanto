@@ -31,6 +31,7 @@ from memanto.app.utils.errors import (
     AgentNotFoundError,
     SessionError,
 )
+from memanto.cli.client.hosted_client import HostedClient
 from memanto.cli.client.sdk_client import SdkClient
 
 logger = logging.getLogger(__name__)
@@ -125,7 +126,7 @@ class VapiMemory:
         scope: Scope = "shared",
         caller_salt: str | None = None,
         recall_limit: int = 10,
-        recall_timeout: float = 3.0,
+        recall_timeout: float = 6.0,
         max_context_chars: int = 4000,
         extract_max_memories: int = 20,
     ) -> None:
@@ -379,7 +380,9 @@ class VapiMemory:
 
     def _retain_call_once(self, message: dict[str, Any], call_id: str | None) -> None:
         """Retain one report while its call-specific critical section is held."""
-        if call_id and self._already_retained(call_id):
+        saved = self._call_memories(call_id) if call_id else []
+        marker = f"{RETAINED_TAG_PREFIX}{call_id}"
+        if any(marker in (m.get("tags") or []) for m in saved):
             logger.info("Call %s was already retained; skipping retry", call_id)
             return
 
@@ -390,7 +393,9 @@ class VapiMemory:
             if m.get("role") in ("user", "assistant")
             and isinstance(m.get("content"), str)
             and m["content"].strip()
-        ][-(_MAX_EXTRACT_MESSAGES - 1) :]  # one slot is kept for the notes below
+        ][-(_MAX_EXTRACT_MESSAGES - 2) :]
+        # Two slots are kept: one for the notes below and one for the focus,
+        # which Memanto Cloud receives as a leading message.
         if not any(m["role"] == "user" for m in conversation):
             logger.info("Call %s has no caller speech; nothing to learn", call_id)
             return
@@ -398,10 +403,13 @@ class VapiMemory:
         analysis = message.get("analysis") or {}
         summary = str(analysis.get("summary") or "").strip()
         evaluation = str(analysis.get("successEvaluation") or "").strip()
-        # Vapi's own verdict on the call helps the extractor spot mistakes.
+        # Vapi's own verdict on the call helps the extractor spot mistakes, and
+        # listing what the agent already saved mid-call keeps the extractor
+        # from storing those facts a second time.
         notes = [
             f"Vapi call summary: {summary}" if summary else "",
             f"Vapi success evaluation: {evaluation}" if evaluation else "",
+            _already_saved_note(saved),
         ]
         if any(notes):
             conversation.append(
@@ -462,13 +470,16 @@ class VapiMemory:
         tag: str | None,
         call_id: str | None,
     ) -> list[dict[str, Any]]:
-        extractor = _FocusedExtraction(self._client._get_moorcheh(), focus)
         try:
-            candidates = extractor.extract(
-                namespace="",  # extraction runs the raw LLM; no namespace is read
-                messages=conversation,
-                max_memories=self._extract_max_memories,
-            )
+            if isinstance(self._client, HostedClient):
+                candidates = self._extract_on_cloud(conversation, focus)
+            else:
+                extractor = _FocusedExtraction(self._client._get_moorcheh(), focus)
+                candidates = extractor.extract(
+                    namespace="",  # extraction runs the raw LLM; no namespace is read
+                    messages=conversation,
+                    max_memories=self._extract_max_memories,
+                )
         except ValueError as exc:
             # Raised both when the call held nothing worth keeping and when the
             # LLM output was unusable; the two are indistinguishable here.
@@ -479,33 +490,59 @@ class VapiMemory:
             for candidate in candidates
         ]
 
-    def _already_retained(self, call_id: str) -> bool:
-        """True when this call's end-of-call report was already learned from.
+    def _extract_on_cloud(
+        self, conversation: list[dict[str, str]], focus: str
+    ) -> list[dict[str, Any]]:
+        """Extract with Memanto Cloud's own LLM, storing nothing yet.
 
-        Vapi retries a webhook it believes failed, and the report carries the
-        whole conversation, so a retry would extract and store everything a
-        second time.
+        Cloud runs its standard extraction prompt, so the focus is sent as a
+        leading note in the conversation. Caller scope does not rely on it:
+        every candidate is tagged to the caller before it is stored.
         """
-        marker = f"{RETAINED_TAG_PREFIX}{call_id}"
         try:
             result = self._run(
-                lambda: self._client.recall(
+                lambda: self._client.extract_memories_from_conversation(
                     agent_id=self.agent_id,
-                    query=marker,
-                    limit=1,
-                    tags=[marker],
+                    messages=[{"role": "system", "content": focus}, *conversation],
+                    dry_run=True,
+                    max_memories=self._extract_max_memories,
+                )
+            )
+        except ConnectionError as exc:
+            # Cloud answers 502 when the LLM found nothing to keep or its output
+            # was unusable; any other server error is a real failure.
+            if "Memory extraction" in str(exc):
+                raise ValueError(str(exc)) from exc
+            raise
+        return list(result.get("candidates") or [])
+
+    def _call_memories(self, call_id: str) -> list[dict[str, Any]]:
+        """Memories already stored for this call, saved mid-call or retained.
+
+        Read to skip a re-delivered end-of-call report (Vapi retries a webhook
+        it believes failed, and the report carries the whole conversation) and
+        to tell the extractor what the agent saved during the call. Both happen
+        minutes after the writes, so the newest rows are where they are.
+        """
+        call_tag = f"call-{call_id}"
+        try:
+            result = self._run(
+                lambda: self._client.recall_recent(
+                    agent_id=self.agent_id,
+                    limit=_MAX_RECALL,
+                    tags=[call_tag],
                     status="all",
                 )
             )
         except Exception:
             logger.exception(
-                "Retention check failed for call %s; retaining anyway", call_id
+                "Could not read call %s's memories; retaining without them", call_id
             )
-            return False
-        # Trust the marker only when a returned row really carries it.
-        return any(
-            marker in (m.get("tags") or []) for m in result.get("memories") or []
-        )
+            return []
+        # Trust the tag only when a returned row really carries it.
+        return [
+            m for m in result.get("memories") or [] if call_tag in (m.get("tags") or [])
+        ]
 
     # ------------------------------------------------------------------ #
     # Recall helpers
@@ -618,6 +655,20 @@ def _retention_tags(caller_tag: str | None, call_id: str | None) -> list[str]:
     if call_id:
         tags.append(f"{RETAINED_TAG_PREFIX}{call_id}")
     return tags
+
+
+def _already_saved_note(saved: list[dict[str, Any]]) -> str:
+    """List what the agent saved during the call, for the extractor to skip."""
+    lines = [
+        f"- {_truncate(str(m.get('content') or '').strip(), 300)}"
+        for m in saved
+        if str(m.get("content") or "").strip()
+    ]
+    if not lines:
+        return ""
+    return "Already saved during this call; do not extract these again:\n" + "\n".join(
+        lines
+    )
 
 
 def _truncate(text: str, limit: int) -> str:
