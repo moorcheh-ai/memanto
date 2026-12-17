@@ -521,6 +521,8 @@ func (c *Client) DailySummary(ctx context.Context, in DailySummaryInput) (map[st
 type ConflictDateInput struct {
 	// Date is YYYY-MM-DD. Empty means today.
 	Date string `json:"date,omitempty"`
+	// MemoryTypes optionally overrides which memory types conflict detection checks.
+	MemoryTypes []string `json:"memory_types,omitempty"`
 }
 
 // GenerateConflicts detects conflicting memories for a day.

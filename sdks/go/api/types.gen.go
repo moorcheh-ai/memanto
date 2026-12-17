@@ -101,6 +101,57 @@ func (e BatchRememberItemType) Valid() bool {
 	}
 }
 
+// Defines values for ConflictDetectRequestMemoryTypes.
+const (
+	ConflictDetectRequestMemoryTypesArtifact     ConflictDetectRequestMemoryTypes = "artifact"
+	ConflictDetectRequestMemoryTypesCommitment   ConflictDetectRequestMemoryTypes = "commitment"
+	ConflictDetectRequestMemoryTypesContext      ConflictDetectRequestMemoryTypes = "context"
+	ConflictDetectRequestMemoryTypesDecision     ConflictDetectRequestMemoryTypes = "decision"
+	ConflictDetectRequestMemoryTypesError        ConflictDetectRequestMemoryTypes = "error"
+	ConflictDetectRequestMemoryTypesEvent        ConflictDetectRequestMemoryTypes = "event"
+	ConflictDetectRequestMemoryTypesFact         ConflictDetectRequestMemoryTypes = "fact"
+	ConflictDetectRequestMemoryTypesGoal         ConflictDetectRequestMemoryTypes = "goal"
+	ConflictDetectRequestMemoryTypesInstruction  ConflictDetectRequestMemoryTypes = "instruction"
+	ConflictDetectRequestMemoryTypesLearning     ConflictDetectRequestMemoryTypes = "learning"
+	ConflictDetectRequestMemoryTypesObservation  ConflictDetectRequestMemoryTypes = "observation"
+	ConflictDetectRequestMemoryTypesPreference   ConflictDetectRequestMemoryTypes = "preference"
+	ConflictDetectRequestMemoryTypesRelationship ConflictDetectRequestMemoryTypes = "relationship"
+)
+
+// Valid indicates whether the value is a known member of the ConflictDetectRequestMemoryTypes enum.
+func (e ConflictDetectRequestMemoryTypes) Valid() bool {
+	switch e {
+	case ConflictDetectRequestMemoryTypesArtifact:
+		return true
+	case ConflictDetectRequestMemoryTypesCommitment:
+		return true
+	case ConflictDetectRequestMemoryTypesContext:
+		return true
+	case ConflictDetectRequestMemoryTypesDecision:
+		return true
+	case ConflictDetectRequestMemoryTypesError:
+		return true
+	case ConflictDetectRequestMemoryTypesEvent:
+		return true
+	case ConflictDetectRequestMemoryTypesFact:
+		return true
+	case ConflictDetectRequestMemoryTypesGoal:
+		return true
+	case ConflictDetectRequestMemoryTypesInstruction:
+		return true
+	case ConflictDetectRequestMemoryTypesLearning:
+		return true
+	case ConflictDetectRequestMemoryTypesObservation:
+		return true
+	case ConflictDetectRequestMemoryTypesPreference:
+		return true
+	case ConflictDetectRequestMemoryTypesRelationship:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConflictResolveRequestAction.
 const (
 	ExpireBoth ConflictResolveRequestAction = "expire_both"
@@ -572,7 +623,13 @@ type BodyUploadFileApiV2AgentsAgentIdUploadFilePost struct {
 type ConflictDetectRequest struct {
 	// Date Date string YYYY-MM-DD. Defaults to today.
 	Date *string `json:"date,omitempty"`
+
+	// MemoryTypes Memory types to check for conflicts. Defaults to configured types (fact, preference).
+	MemoryTypes *[]ConflictDetectRequestMemoryTypes `json:"memory_types,omitempty"`
 }
+
+// ConflictDetectRequestMemoryTypes defines model for ConflictDetectRequest.MemoryTypes.
+type ConflictDetectRequestMemoryTypes string
 
 // ConflictResolveRequest Request body for resolving a conflict
 type ConflictResolveRequest struct {

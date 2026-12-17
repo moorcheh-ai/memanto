@@ -2159,6 +2159,70 @@ class TestMEMANTOAPI:
         mock_client.generate_conflict_report.assert_not_called()
 
     @pytest.mark.asyncio
+    async def test_conflicts_generate_api_forwards_memory_types(
+        self, client, auth_headers
+    ):
+        """POST /conflicts/generate forwards validated memory_types to the client."""
+        await client.post(
+            "/api/v2/agents",
+            headers=auth_headers,
+            json={"agent_id": self.TEST_AGENT_ID},
+        )
+        activate_resp = await client.post(
+            f"/api/v2/agents/{self.TEST_AGENT_ID}/activate", headers=auth_headers
+        )
+        token = activate_resp.json()["session_token"]
+        headers = {**auth_headers, "X-Session-Token": token}
+
+        with patch("memanto.app.routes.memory.DirectClient") as mock_client_cls:
+            mock_client = mock_client_cls.return_value
+            mock_client.generate_conflict_report.return_value = {
+                "conflicts": {"status": "success", "conflict_count": 0}
+            }
+
+            response = await client.post(
+                f"/api/v2/agents/{self.TEST_AGENT_ID}/conflicts/generate",
+                headers=headers,
+                json={
+                    "date": "2026-05-08",
+                    "memory_types": ["fact", "preference", "instruction"],
+                },
+            )
+
+        assert response.status_code == 200
+        mock_client.generate_conflict_report.assert_called_once_with(
+            self.TEST_AGENT_ID,
+            "2026-05-08",
+            memory_types=["fact", "preference", "instruction"],
+        )
+
+    @pytest.mark.asyncio
+    async def test_conflicts_generate_api_rejects_invalid_memory_type(
+        self, client, auth_headers
+    ):
+        """POST /conflicts/generate rejects unknown memory types with 422."""
+        await client.post(
+            "/api/v2/agents",
+            headers=auth_headers,
+            json={"agent_id": self.TEST_AGENT_ID},
+        )
+        activate_resp = await client.post(
+            f"/api/v2/agents/{self.TEST_AGENT_ID}/activate", headers=auth_headers
+        )
+        token = activate_resp.json()["session_token"]
+        headers = {**auth_headers, "X-Session-Token": token}
+
+        with patch("memanto.app.routes.memory.DirectClient") as mock_client_cls:
+            response = await client.post(
+                f"/api/v2/agents/{self.TEST_AGENT_ID}/conflicts/generate",
+                headers=headers,
+                json={"date": "2026-05-08", "memory_types": ["not-a-type"]},
+            )
+
+        assert response.status_code == 422
+        mock_client_cls.return_value.generate_conflict_report.assert_not_called()
+
+    @pytest.mark.asyncio
     async def test_conflicts_resolve_rejects_invalid_action(self, client, auth_headers):
         """Invalid conflict actions should fail validation before business logic."""
         await client.post(
@@ -2408,6 +2472,7 @@ def _mock_ui_config_manager():
     mock_cm.get_cli_config.return_value = {}
     mock_cm.get_answer_config.return_value = {}
     mock_cm.get_recall_config.return_value = {}
+    mock_cm.get_conflict_config.return_value = {"memory_types": ["fact", "preference"]}
     mock_cm.get_schedule_time.return_value = None
     mock_cm.get_active_session.return_value = ("agent-1", "tok_abc")
     mock_cm.get_backend.return_value = MagicMock(value="cloud")
@@ -2606,6 +2671,63 @@ class TestCWE200ApiKeyLeak:
 
         assert resp.status_code == 400
         mock_direct_client.generate_conflict_report.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_ui_generate_conflict_report_forwards_and_validates_memory_types(
+        self, client, _mock_ui_config_manager
+    ):
+        """UI conflict generation forwards valid memory_types and rejects invalid ones."""
+        mock_direct_client = MagicMock()
+        mock_direct_client.generate_conflict_report.return_value = {
+            "conflicts": {"status": "success", "conflict_count": 0}
+        }
+
+        with patch(
+            "memanto.app.ui.routes.ui_router._build_ui_direct_client",
+            return_value=mock_direct_client,
+        ):
+            ok_resp = await client.post(
+                "/api/ui/conflicts/generate",
+                json={
+                    "agent_id": "agent-1",
+                    "date": "2026-06-27",
+                    "memory_types": ["fact", "instruction"],
+                },
+            )
+            bad_resp = await client.post(
+                "/api/ui/conflicts/generate",
+                json={
+                    "agent_id": "agent-1",
+                    "date": "2026-06-27",
+                    "memory_types": ["bogus"],
+                },
+            )
+
+        assert ok_resp.status_code == 200
+        mock_direct_client.generate_conflict_report.assert_called_once_with(
+            agent_id="agent-1",
+            date="2026-06-27",
+            memory_types=["fact", "instruction"],
+        )
+        assert bad_resp.status_code == 400
+
+    @pytest.mark.asyncio
+    async def test_ui_config_gets_and_updates_conflict_memory_types(
+        self, client, _mock_ui_config_manager
+    ):
+        """GET and PATCH /api/ui/config expose and persist conflicts.memory_types."""
+        get_resp = await client.get("/api/ui/config")
+        assert get_resp.status_code == 200
+        assert get_resp.json()["conflicts"] == {"memory_types": ["fact", "preference"]}
+
+        patch_resp = await client.patch(
+            "/api/ui/config",
+            json={"conflicts": {"memory_types": ["fact", "preference", "instruction"]}},
+        )
+        assert patch_resp.status_code == 200
+        _mock_ui_config_manager.set_conflict_config.assert_called_once_with(
+            memory_types=["fact", "preference", "instruction"]
+        )
 
     @pytest.mark.asyncio
     async def test_resolve_conflict_rejects_traversal_agent_id(

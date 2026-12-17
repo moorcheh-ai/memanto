@@ -5346,6 +5346,36 @@
             ],
             "title": "Date",
             "description": "Date string YYYY-MM-DD. Defaults to today."
+          },
+          "memory_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "fact",
+                    "preference",
+                    "goal",
+                    "decision",
+                    "artifact",
+                    "learning",
+                    "event",
+                    "instruction",
+                    "relationship",
+                    "context",
+                    "observation",
+                    "commitment",
+                    "error"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Types",
+            "description": "Memory types to check for conflicts. Defaults to configured types (fact, preference)."
           }
         },
         "type": "object",

@@ -20,6 +20,7 @@ from memanto.app.clients.backend import (
 )
 from memanto.app.clients.moorcheh import get_moorcheh_client
 from memanto.app.config import get_data_dir, settings
+from memanto.app.constants import DEFAULT_CONFLICT_MEMORY_TYPES, VALID_MEMORY_TYPES
 from memanto.app.core import agent_namespace
 from memanto.app.services.session_service import get_session_service
 from memanto.app.utils.atomic_write import atomic_write_text
@@ -358,6 +359,38 @@ Format the output as a Markdown report:
             "conflict_count": len(conflicts_data),
         }
 
+    @staticmethod
+    def _resolve_conflict_memory_types(
+        memory_types: list[str] | None = None,
+    ) -> list[str]:
+        if memory_types is not None:
+            normalized: list[str] = []
+            seen: set[str] = set()
+            for raw in memory_types:
+                if not isinstance(raw, str):
+                    raise ValueError("Each memory type must be a string")
+                cleaned = raw.strip().lower()
+                if not cleaned or cleaned not in VALID_MEMORY_TYPES:
+                    raise ValueError(
+                        f"Invalid memory type '{raw}'. "
+                        f"Must be one of: {', '.join(sorted(VALID_MEMORY_TYPES))}"
+                    )
+                if cleaned not in seen:
+                    seen.add(cleaned)
+                    normalized.append(cleaned)
+            if not normalized:
+                raise ValueError("memory_types must contain at least one memory type")
+            return normalized
+        try:
+            from memanto.cli.config.manager import ConfigManager
+
+            configured = ConfigManager(load_env=False).get_conflict_config()[
+                "memory_types"
+            ]
+            return [str(t) for t in configured]
+        except Exception:
+            return list(DEFAULT_CONFLICT_MEMORY_TYPES)
+
     def _generate_conflict_report_via_agent(
         self,
         agent_id: str,
@@ -366,14 +399,16 @@ Format the output as a Markdown report:
         client: Any,
         on_progress=None,
         cancel_event=None,
+        memory_types: list[str] | None = None,
     ) -> dict[str, Any]:
+        resolved_types = self._resolve_conflict_memory_types(memory_types)
         ai_model = get_active_llm_model(settings.SUMMARY_MODEL)
         generate_kwargs: dict[str, Any] = {
             "base_url": client.base_url,
             "api_key": client.api_key,
             "namespace": namespace,
             "date": date,
-            "memory_types": ["fact", "preference"],
+            "memory_types": resolved_types,
         }
         if ai_model is not None:
             generate_kwargs["ai_model"] = ai_model
@@ -403,11 +438,18 @@ Format the output as a Markdown report:
         namespace: str,
         client: Any,
         full_text: str,
+        memory_types: list[str] | None = None,
     ) -> dict[str, Any]:
         query_digest = _truncate_embedding_query(
             full_text,
             model=get_active_embedding_model(),
         )
+        type_scope_line = ""
+        if memory_types:
+            type_scope_line = (
+                f"\n5. Focus conflict detection on these memory types: "
+                f"{', '.join(memory_types)}."
+            )
 
         header_prompt = f"""Analyze the following session memories from {date} against historical knowledge for this agent.
 
@@ -415,7 +457,7 @@ CRITICAL INSTRUCTIONS:
 1. ONLY report conflicts, contradictions, updates, or duplicates that involve AT LEAST ONE of the memories from the "Recent Sessions Content" provided below.
 2. DO NOT report conflicts that exist solely between two or more historical memories (Old vs Old). We are only interested in how the NEW data interacts with existing knowledge.
 3. If a new memory replaces an old one, clearly identify which is which.
-4. NEVER report a conflict where the old_memory_id and new_memory_id are THE SAME. If both IDs match, that is the same memory retrieved from the knowledge base — skip it entirely.
+4. NEVER report a conflict where the old_memory_id and new_memory_id are THE SAME. If both IDs match, that is the same memory retrieved from the knowledge base — skip it entirely.{type_scope_line}
 
 Identify:
 1. Contradictions: New info contradicting old facts.
@@ -509,13 +551,19 @@ Example response format:
         return self._save_conflict_report(agent_id, date, conflicts_data)
 
     def generate_conflict_report(
-        self, agent_id: str, date: str, on_progress=None, cancel_event=None
+        self,
+        agent_id: str,
+        date: str,
+        on_progress=None,
+        cancel_event=None,
+        memory_types: list[str] | None = None,
     ) -> dict[str, Any]:
         """
         Generate a structured conflict report (Contradictions, Conflicts, Updates, Duplicates).
         """
         validate_safe_id(agent_id, "agent_id")
         validate_safe_id(date, "date")
+        resolved_types = self._resolve_conflict_memory_types(memory_types)
 
         client = self._get_moorcheh()
         namespace = agent_namespace(agent_id)
@@ -528,6 +576,7 @@ Example response format:
                 client,
                 on_progress=on_progress,
                 cancel_event=cancel_event,
+                memory_types=resolved_types,
             )
 
         pattern = f"{agent_id}_{date}_*_summary.md"
@@ -542,5 +591,10 @@ Example response format:
                 combined_content.append(f.read())
         full_text = "\n\n---\n\n".join(combined_content)
         return self._generate_conflict_report_legacy(
-            agent_id, date, namespace, client, full_text
+            agent_id,
+            date,
+            namespace,
+            client,
+            full_text,
+            memory_types=resolved_types,
         )

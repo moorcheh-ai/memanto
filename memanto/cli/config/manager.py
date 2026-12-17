@@ -18,6 +18,7 @@ from dotenv import load_dotenv, set_key, unset_key
 from filelock import FileLock
 
 from memanto.app.clients.backend import Backend, parse_backend
+from memanto.app.constants import DEFAULT_CONFLICT_MEMORY_TYPES, VALID_MEMORY_TYPES
 from memanto.app.utils.atomic_write import atomic_write_text
 from memanto.app.utils.validation import validate_recall_limit
 from memanto.cli.schedule_time import normalize_schedule_time
@@ -97,6 +98,29 @@ def _validate_float_range(name: str, value, minimum: float, maximum: float) -> f
     if not math.isfinite(validated) or validated < minimum or validated > maximum:
         raise ValueError(f"{name} must be between {minimum} and {maximum}")
     return validated
+
+
+def _validate_conflict_memory_types(types) -> list[str]:
+    """Validate and normalize conflict detection memory types."""
+    if not isinstance(types, (list, tuple)):
+        raise ValueError("memory_types must be a non-empty list of valid memory types")
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for raw in types:
+        if not isinstance(raw, str):
+            raise ValueError("Each memory type must be a string")
+        cleaned = raw.strip().lower()
+        if not cleaned or cleaned not in VALID_MEMORY_TYPES:
+            raise ValueError(
+                f"Invalid memory type '{raw}'. "
+                f"Must be one of: {', '.join(sorted(VALID_MEMORY_TYPES))}"
+            )
+        if cleaned not in seen:
+            seen.add(cleaned)
+            normalized.append(cleaned)
+    if not normalized:
+        raise ValueError("memory_types must contain at least one memory type")
+    return normalized
 
 
 def _validate_session_config(updates: dict) -> dict:
@@ -634,6 +658,28 @@ class ConfigManager:
             ):
                 raise ValueError("min_similarity must be between 0.0 and 1.0")
             recall["min_similarity"] = min_similarity
+        self.save_yaml(data)
+
+    def get_conflict_config(self) -> dict:
+        """Get Conflict Detection config dict with defaults."""
+        data = self.load_yaml()
+        conflicts = self._dict_section(data, "conflicts")
+        raw_types = conflicts.get("memory_types")
+        if raw_types is not None:
+            try:
+                memory_types = _validate_conflict_memory_types(raw_types)
+            except ValueError:
+                memory_types = list(DEFAULT_CONFLICT_MEMORY_TYPES)
+        else:
+            memory_types = list(DEFAULT_CONFLICT_MEMORY_TYPES)
+        return {"memory_types": memory_types}
+
+    def set_conflict_config(self, memory_types: list[str] | None = None) -> None:
+        """Set Conflict Detection config values."""
+        data = self.load_yaml()
+        conflicts = self._dict_section(data, "conflicts", repair=True)
+        if memory_types is not None:
+            conflicts["memory_types"] = _validate_conflict_memory_types(memory_types)
         self.save_yaml(data)
 
     # Schedule timing

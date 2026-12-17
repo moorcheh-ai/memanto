@@ -1363,6 +1363,39 @@ class TestMEMANTOCLI:
             on_progress=ANY,
         )
 
+    def test_detect_conflicts_with_memory_types(self, mock_all_clients):
+        """Test 'memanto detect-conflicts -t fact,preference -t instruction'"""
+        mock_all_clients.generate_conflict_report.return_value = {
+            "conflicts": {
+                "status": "success",
+                "conflict_count": 0,
+                "json_path": "conflicts.json",
+            },
+        }
+        with patch(
+            "memanto.cli.commands.memory.utc_date_str",
+            return_value="2026-07-30",
+        ):
+            result = runner.invoke(
+                app,
+                ["detect-conflicts", "-t", "fact,preference", "-t", "instruction"],
+            )
+
+        assert result.exit_code == 0
+        mock_all_clients.generate_conflict_report.assert_called_once_with(
+            agent_id="test-agent",
+            date="2026-07-30",
+            on_progress=ANY,
+            memory_types=["fact", "preference", "instruction"],
+        )
+
+    def test_detect_conflicts_rejects_invalid_memory_type(self, mock_all_clients):
+        """Invalid --type fails before calling generate_conflict_report."""
+        result = runner.invoke(app, ["detect-conflicts", "--type", "invalid-type"])
+        assert result.exit_code == 1
+        assert "invalid memory type" in result.stdout.lower()
+        mock_all_clients.generate_conflict_report.assert_not_called()
+
     def test_conflicts_list(self, mock_all_clients):
         """Test 'memanto conflicts --list'"""
         # Patch Path.home to avoid real file checks if possible or just mock the logic

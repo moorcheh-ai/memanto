@@ -301,6 +301,23 @@ def test_list_and_resolve_conflicts(active, api):
     }
 
 
+def test_generate_conflict_report_memory_types(active, api):
+    api.routes[("POST", f"/agents/{AGENT}/conflicts/generate")] = {
+        "conflicts": {"status": "success", "conflict_count": 0}
+    }
+
+    active.generate_conflict_report(AGENT, "2026-11-02")
+    assert api.last_json() == {"date": "2026-11-02"}
+
+    active.generate_conflict_report(
+        AGENT, "2026-11-02", memory_types=["fact", "preference", "instruction"]
+    )
+    assert api.last_json() == {
+        "date": "2026-11-02",
+        "memory_types": ["fact", "preference", "instruction"],
+    }
+
+
 def test_sync_memory_to_project_renders_hosted_recall(
     active, api, tmp_path, monkeypatch
 ):

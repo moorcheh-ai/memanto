@@ -1228,6 +1228,22 @@ class ConflictDetectRequest(BaseModel):
         default=None,
         description="Date string YYYY-MM-DD. Defaults to today.",
     )
+    memory_types: list[MemoryType] | None = Field(
+        default=None,
+        description="Memory types to check for conflicts. Defaults to configured types (fact, preference).",
+    )
+
+    @field_validator("memory_types")
+    @classmethod
+    def _validate_non_empty_memory_types(
+        cls, value: list[MemoryType] | None
+    ) -> list[MemoryType] | None:
+        if value is None:
+            return None
+        deduped = list(dict.fromkeys(value))
+        if not deduped:
+            raise ValueError("memory_types must contain at least one memory type")
+        return deduped
 
 
 @router.post("/{agent_id}/daily-summary")
@@ -1285,10 +1301,14 @@ async def generate_conflict_report(
     resolved_date = request.date or utc_date_str()
     _validate_summary_key(agent_id, resolved_date)
     try:
+        call_kwargs: dict[str, Any] = {}
+        if request.memory_types is not None:
+            call_kwargs["memory_types"] = list(request.memory_types)
         result = await asyncio.to_thread(
             DirectClient(moorcheh_api_key).generate_conflict_report,
             agent_id,
             resolved_date,
+            **call_kwargs,
         )
         return {
             "agent_id": agent_id,
