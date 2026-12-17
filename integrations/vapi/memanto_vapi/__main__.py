@@ -15,10 +15,29 @@ def _require_env(name: str) -> str:
     return value
 
 
+def _client():
+    """Memanto Cloud when MEMANTO_API_KEY is set, else Memanto with a Moorcheh key."""
+    cloud_key = os.environ.get("MEMANTO_API_KEY", "").strip()
+    if cloud_key:
+        from memanto.cli.client.hosted_client import HostedClient
+
+        url = os.environ.get("MEMANTO_API_URL", "").strip()
+        return HostedClient(cloud_key, base_url=url) if url else HostedClient(cloud_key)
+
+    from memanto.cli.client.sdk_client import SdkClient
+
+    moorcheh_key = os.environ.get("MOORCHEH_API_KEY", "").strip()
+    if not moorcheh_key:
+        sys.exit(
+            "memanto-vapi: set MEMANTO_API_KEY (Memanto Cloud, "
+            "https://console.memanto.ai) or MOORCHEH_API_KEY (Memanto with Moorcheh)"
+        )
+    return SdkClient(api_key=moorcheh_key)
+
+
 def _serve(args: argparse.Namespace) -> None:
     import uvicorn
 
-    from memanto.cli.client.sdk_client import SdkClient
     from memanto_vapi.memory import SCOPES, VapiMemory
     from memanto_vapi.webhook import create_app
 
@@ -26,7 +45,7 @@ def _serve(args: argparse.Namespace) -> None:
     if scope not in SCOPES:
         sys.exit(f"memanto-vapi: MEMANTO_VAPI_SCOPE must be one of {', '.join(SCOPES)}")
     memory = VapiMemory(
-        SdkClient(api_key=_require_env("MOORCHEH_API_KEY")),
+        _client(),
         agent_id=_require_env("MEMANTO_VAPI_AGENT_ID"),
         scope=scope,  # type: ignore[arg-type]
         caller_salt=(
@@ -60,7 +79,10 @@ def main(argv: list[str] | None = None) -> None:
 
     serve = commands.add_parser(
         "serve",
-        help="Run the webhook (configured by MOORCHEH_API_KEY, MEMANTO_VAPI_* env vars).",
+        help=(
+            "Run the webhook (configured by MEMANTO_API_KEY or MOORCHEH_API_KEY, "
+            "and MEMANTO_VAPI_* env vars)."
+        ),
     )
     serve.add_argument("--host", default="0.0.0.0")
     serve.add_argument("--port", type=int, default=8080)

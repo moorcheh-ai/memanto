@@ -10,7 +10,7 @@ A [Vapi](https://vapi.ai) assistant starts every call from zero. It doesn't know
 | **During the call** | The agent can look things up with `memanto_recall`, and save what it learns with `memanto_remember` |
 | **Call ends** | The conversation is turned into lessons: mistakes it made, corrections it got, answers that worked, facts about the business |
 
-Memory lives in one Memanto agent, so you can read, edit and audit everything it knows with the Memanto CLI or web UI.
+Memory lives in one Memanto agent, so you can read, edit and audit everything it knows in the [Memanto console](https://console.memanto.ai), the CLI or the web UI. It runs on **Memanto Cloud** (one Memanto API key) or on Memanto with your own Moorcheh key.
 
 ## Two scopes: pick one
 
@@ -43,7 +43,9 @@ About this caller:
 ```bash
 pip install memanto-vapi
 
-export MOORCHEH_API_KEY=...                  # Memanto / Moorcheh key
+export MEMANTO_API_KEY=mk_...                # Memanto Cloud key (console.memanto.ai)
+# or, for Memanto with your own Moorcheh account:
+# export MOORCHEH_API_KEY=...
 export MEMANTO_VAPI_AGENT_ID=acme-support    # Memanto agent for this assistant
 export MEMANTO_VAPI_SECRET=$(openssl rand -hex 32)   # also goes in the Vapi credential
 export MEMANTO_VAPI_ASSISTANT_ID=...         # your saved Vapi assistant (inbound calls)
@@ -57,13 +59,13 @@ memanto-vapi serve --port 8080
 
 The webhook is at `POST /vapi/webhook`, with `GET /health` for status. It must be reachable over public HTTPS; for local testing use a tunnel such as `ngrok http 8080`.
 
-The Memanto agent is created on first start. Run **one instance per agent**: Memanto keeps one active session per agent, so instances sharing `~/.memanto` would sign each other out.
+With `MEMANTO_API_KEY` set, the webhook uses Memanto Cloud (`MEMANTO_API_URL` overrides the endpoint); otherwise it uses `MOORCHEH_API_KEY`. The Memanto agent is created on first start. Run **one instance per agent**: Memanto keeps one active session per agent, so instances sharing `~/.memanto` would sign each other out.
 
 > **Keep the salt secret and stable.** Changing it cuts every caller off from their existing memories.
 
 ## Load your knowledge into the agent
 
-Anything in the Memanto agent is available to the voice agent. Add it with the CLI before starting the webhook (activating an agent elsewhere signs out a running webhook until its next call):
+Anything in the Memanto agent is available to the voice agent. Add it in the console, or with the CLI before starting the webhook (activating an agent elsewhere signs out a running webhook until its next call):
 
 ```bash
 memanto agent activate acme-support
@@ -111,10 +113,13 @@ would help on future calls.
 Vapi only sends `assistant-request` for inbound phone calls. For calls you start yourself, build the overrides when you create the call:
 
 ```python
-from memanto.cli.client.sdk_client import SdkClient
+from memanto.cli.client.hosted_client import HostedClient
 from memanto_vapi import VapiMemory
 
-memory = VapiMemory(SdkClient(api_key=...), agent_id="acme-support")
+memory = VapiMemory(HostedClient("mk_..."), agent_id="acme-support")
+# Memanto with a Moorcheh key instead:
+# from memanto.cli.client.sdk_client import SdkClient
+# memory = VapiMemory(SdkClient(api_key=...), agent_id="acme-support")
 
 overrides = await memory.build_assistant_overrides({})
 # caller scope: pass the person, e.g.
@@ -141,11 +146,13 @@ app.include_router(create_router(memory, secret=SECRET, assistant_id=ASSISTANT_I
 
 ## Behavior and limits
 
-- **Memory never delays a call.** Vapi allows 7.5 seconds end to end for `assistant-request`; lookup is capped at `recall_timeout` (3s). On a timeout or error, the call starts with an empty `{{memanto_context}}` and a warning is logged.
+- **Memory never delays a call.** Vapi allows 7.5 seconds end to end for `assistant-request`; lookup is capped at `recall_timeout` (6s). On a timeout or error, the call starts with an empty `{{memanto_context}}` and a warning is logged.
 - **Context is bounded** to `recall_limit` (10) recent and 10 relevant memories per section, and `max_context_chars` (4000) in total.
 - **Learning happens after the response.** `end-of-call-report` is acknowledged immediately and processed in the background. Calls where nobody spoke are skipped.
+- **Extraction uses Memanto's own LLM.** On Memanto Cloud it runs on the server (`/remember/extract`, nothing stored until memanto-vapi tags the results); with a Moorcheh key it runs through Moorcheh. No separate LLM key is needed.
 - **Caller scope is fail-closed for automatic retention.** End-of-call memories inferred from caller-controlled transcripts are always tagged to that caller, and retention is skipped if the caller cannot be identified. Shared scope keeps its shared extraction behavior.
-- **Retries are ignored.** End-of-call memories carry a `retained-<call id>` tag, so a webhook Vapi re-delivers is not learned from twice. Something can still be saved twice within one call — once by the tool while talking, once by extraction at the end.
+- **Retries are ignored.** End-of-call memories carry a `retained-<call id>` tag, so a webhook Vapi re-delivers is not learned from twice.
+- **The extractor knows what was saved mid-call.** What the agent saved with `memanto_remember` during the call is passed to it as already known, so it concentrates on what the tools missed.
 - **Tags starting with `caller-` mark private memories.** Don't use that prefix for your own tags; shared lookups skip anything carrying one.
 - **Conflict scans and daily summaries cover the whole agent**, including every caller's memories in caller scope.
 
