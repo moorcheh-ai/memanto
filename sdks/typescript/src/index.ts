@@ -110,6 +110,8 @@ export interface DailySummaryInput {
 export interface ConflictDateInput {
   /** YYYY-MM-DD. Defaults to today. */
   date?: string;
+  /** Optional memory types to check for conflicts (defaults to configured types, usually fact and preference). */
+  memoryTypes?: string[];
 }
 
 export interface ResolveConflictInput {
@@ -444,7 +446,10 @@ export class Memanto {
     return this.request(
       "POST",
       `${this.agentPath}/conflicts/generate`,
-      { date: input.date },
+      {
+        date: input.date,
+        ...(input.memoryTypes ? { memory_types: input.memoryTypes } : {}),
+      },
     );
   }
 

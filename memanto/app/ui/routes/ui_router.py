@@ -213,6 +213,7 @@ async def get_ui_config(
     cli_cfg = _config_manager.get_cli_config()
     answer_cfg = _config_manager.get_answer_config()
     recall_cfg = _config_manager.get_recall_config()
+    conflict_cfg = _config_manager.get_conflict_config()
     schedule_time = _config_manager.get_schedule_time()
     active_agent_id, active_session_token = _config_manager.get_active_session()
     backend = _config_manager.get_backend().value
@@ -245,6 +246,7 @@ async def get_ui_config(
         "cli": cli_cfg,
         "answer": answer_cfg,
         "recall": recall_cfg,
+        "conflicts": conflict_cfg,
         "schedule_time": schedule_time,
         "active_agent_id": active_agent_id,
         "has_active_session": bool(active_session_token),
@@ -260,7 +262,15 @@ async def update_ui_config(updates: dict, _: None = Depends(_require_local)):
     Accepts: schedule_time, session settings, CLI settings, answer settings, recall settings.
     Does NOT allow updating API key or active session through this endpoint.
     """
-    allowed_keys = {"schedule_time", "session", "cli", "server", "answer", "recall"}
+    allowed_keys = {
+        "schedule_time",
+        "session",
+        "cli",
+        "server",
+        "answer",
+        "recall",
+        "conflicts",
+    }
     rejected = set(updates.keys()) - allowed_keys
     if rejected:
         raise HTTPException(
@@ -347,6 +357,16 @@ async def update_ui_config(updates: dict, _: None = Depends(_require_local)):
             if "min_similarity" in rec and rec["min_similarity"] is not None
             else None,
         )
+
+    if "conflicts" in updates and isinstance(updates["conflicts"], dict):
+        conf = updates["conflicts"]
+        if "memory_types" in conf:
+            try:
+                _config_manager.set_conflict_config(memory_types=conf["memory_types"])
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=400, detail=redact_sensitive_text(str(exc))
+                ) from exc
 
     return {"status": "updated", "updated_keys": list(updates.keys())}
 
@@ -791,13 +811,26 @@ async def generate_conflict_report(
     agent_id = _resolve_ui_agent_id(body_agent_id=body.get("agent_id"), request=request)
     date = body.get("date") or utc_date_str()
     _validate_summary_key(str(agent_id), str(date))
+    memory_types = body.get("memory_types")
+    if memory_types is not None:
+        from memanto.cli.config.manager import _validate_conflict_memory_types
+
+        try:
+            memory_types = _validate_conflict_memory_types(memory_types)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400, detail=redact_sensitive_text(str(exc))
+            ) from exc
 
     client = _build_ui_direct_client()
     if client is None:
         raise HTTPException(status_code=400, detail="No API key configured")
 
     try:
-        result = client.generate_conflict_report(agent_id=str(agent_id), date=str(date))
+        call_kwargs: dict[str, Any] = {"agent_id": str(agent_id), "date": str(date)}
+        if memory_types is not None:
+            call_kwargs["memory_types"] = memory_types
+        result = client.generate_conflict_report(**call_kwargs)
         return {"agent_id": agent_id, "date": date, **result}
     except Exception as e:
         raise HTTPException(status_code=500, detail=redact_sensitive_text(str(e)))
@@ -848,6 +881,16 @@ async def generate_conflict_report_stream(
     agent_id = _resolve_ui_agent_id(body_agent_id=body.get("agent_id"), request=request)
     date = body.get("date") or utc_date_str()
     _validate_summary_key(str(agent_id), str(date))
+    memory_types = body.get("memory_types")
+    if memory_types is not None:
+        from memanto.cli.config.manager import _validate_conflict_memory_types
+
+        try:
+            memory_types = _validate_conflict_memory_types(memory_types)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=400, detail=redact_sensitive_text(str(exc))
+            ) from exc
 
     client = _build_ui_direct_client()
     if client is None:
@@ -870,12 +913,15 @@ async def generate_conflict_report_stream(
 
         def worker() -> None:
             try:
-                result = client.generate_conflict_report(
-                    agent_id=str(agent_id),
-                    date=str(date),
-                    on_progress=on_event,
-                    cancel_event=cancel_event,
-                )
+                call_kwargs: dict[str, Any] = {
+                    "agent_id": str(agent_id),
+                    "date": str(date),
+                    "on_progress": on_event,
+                    "cancel_event": cancel_event,
+                }
+                if memory_types is not None:
+                    call_kwargs["memory_types"] = memory_types
+                result = client.generate_conflict_report(**call_kwargs)
                 if cancel_event.is_set():
                     return
                 safe_put(

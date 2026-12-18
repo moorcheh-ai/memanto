@@ -60,6 +60,12 @@ def config_show():
     table.add_row("  Limit (Top N)", str(rec_cfg.get("limit", 50)))
     table.add_row("  Min Similarity", str(rec_cfg.get("min_similarity", 0.1)))
 
+    # Conflict Detection Config
+    conflict_cfg = config_manager.get_conflict_config()
+    table.add_section()
+    table.add_row("[bold]Conflict Detection[/bold]", "")
+    table.add_row("  Memory Types", ", ".join(conflict_cfg.get("memory_types", [])))
+
     console.print(table)
 
 

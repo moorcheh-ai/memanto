@@ -8,7 +8,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import typer
 from rich.live import Live
@@ -1044,6 +1044,12 @@ def detect_conflicts(
     agent_id: str | None = typer.Option(
         None, "--agent", "-a", help="Agent identifier (defaults to active agent)"
     ),
+    memory_types: list[str] | None = typer.Option(
+        None,
+        "--type",
+        "-t",
+        help="Memory types to check for conflicts (repeatable or comma-separated, e.g. -t fact,preference,instruction)",
+    ),
 ):
     """Generate the conflict report for an agent/date.
 
@@ -1066,6 +1072,21 @@ def detect_conflicts(
 
     if not date:
         date = utc_date_str()
+
+    parsed_types: list[str] | None = None
+    if memory_types:
+        from memanto.cli.config.manager import _validate_conflict_memory_types
+
+        raw_types = [
+            part.strip()
+            for item in memory_types
+            for part in item.split(",")
+            if part.strip()
+        ]
+        try:
+            parsed_types = _validate_conflict_memory_types(raw_types)
+        except ValueError as exc:
+            _error(str(exc))
 
     client = get_client()
 
@@ -1101,9 +1122,14 @@ def detect_conflicts(
                 on_progress(event_name, data)
                 _tick_progress()
 
-            result = client.generate_conflict_report(
-                agent_id=agent_id, date=date, on_progress=_on_progress
-            )
+            call_kwargs: dict[str, Any] = {
+                "agent_id": agent_id,
+                "date": date,
+                "on_progress": _on_progress,
+            }
+            if parsed_types is not None:
+                call_kwargs["memory_types"] = parsed_types
+            result = client.generate_conflict_report(**call_kwargs)
         elapsed = time.perf_counter() - start
 
         conflicts = result.get("conflicts", {})

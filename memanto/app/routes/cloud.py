@@ -536,8 +536,16 @@ async def generate_conflict_report(
     enforce_session_scope(session, agent_id)
     resolved_date = request.date or utc_date_str()
     _validate_summary_key(agent_id, resolved_date)
+    call_kwargs = (
+        {"memory_types": list(request.memory_types)}
+        if request.memory_types is not None
+        else {}
+    )
     result = await _call(
-        cloud_client(session).generate_conflict_report, agent_id, resolved_date
+        cloud_client(session).generate_conflict_report,
+        agent_id,
+        resolved_date,
+        **call_kwargs,
     )
     return {
         "agent_id": agent_id,

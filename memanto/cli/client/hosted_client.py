@@ -828,13 +828,30 @@ class HostedClient(SdkClient):
         return {"summary": summary, "export": export_result}
 
     def generate_conflict_report(
-        self, agent_id: str, date: str, on_progress=None, cancel_event=None
+        self,
+        agent_id: str,
+        date: str,
+        on_progress=None,
+        cancel_event=None,
+        memory_types: list[str] | None = None,
     ) -> dict[str, Any]:
         """Run conflict detection on Memanto Cloud for one day."""
+        from memanto.cli.config.manager import _validate_conflict_memory_types
+
+        if memory_types is not None:
+            resolved_types = _validate_conflict_memory_types(memory_types)
+        else:
+            resolved_types = ConfigManager(load_env=False).get_conflict_config()[
+                "memory_types"
+            ]
+        payload: dict[str, Any] = {
+            "date": date,
+            "memory_types": resolved_types,
+        }
         result = self._request(
             "POST",
             self._agent_path(agent_id, "/conflicts/generate"),
-            json={"date": date},
+            json=payload,
         )
         return {"conflicts": result.get("conflicts", {})}
 

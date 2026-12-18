@@ -5587,6 +5587,10 @@
                 const cli = c.cli || {};
                 const ans = c.answer || {};
                 const rec = c.recall || {};
+                const conflictsCfg = c.conflicts || {};
+                const conflictTypes = Array.isArray(conflictsCfg.memory_types) && conflictsCfg.memory_types.length
+                    ? conflictsCfg.memory_types
+                    : ['fact', 'preference'];
 
                 const onPrem = isOnPrem();
                 const onPremCfg = c.on_prem || {};
@@ -5716,6 +5720,16 @@
                     ${cfgToggle('cfgCliSmartParse', 'Smart parse (auto-assign memory type for raw input)', cli.smart_parse ?? true)}
                 </div>
             </div>
+            <!-- CONFLICT DETECTION -->
+            <div class="panel">
+                <div class="panel-title">Conflict Detection</div>
+                <p style="color:var(--text-dim);font-size:12px;margin:0 0 12px 0">Select which memory types are checked when detecting contradictions.</p>
+                <div style="display:flex;flex-wrap:wrap;gap:14px">
+                    ${['fact', 'preference', 'instruction', 'decision', 'goal', 'observation', 'commitment', 'learning', 'event', 'relationship', 'context', 'artifact', 'error'].map(t =>
+                        cfgToggle(`cfgConflictType_${t}`, t, conflictTypes.includes(t))
+                    ).join('')}
+                </div>
+            </div>
             <!-- SCHEDULE -->
             <div class="panel">
                 <div class="panel-title">Schedule</div>
@@ -5824,7 +5838,17 @@
                     cli: {
                         smart_parse: document.getElementById('cfgCliSmartParse').checked,
                     },
+                    conflicts: {
+                        memory_types: ['fact', 'preference', 'instruction', 'decision', 'goal', 'observation', 'commitment', 'learning', 'event', 'relationship', 'context', 'artifact', 'error'].filter(
+                            t => document.getElementById(`cfgConflictType_${t}`)?.checked
+                        ),
+                    },
                 };
+                if (!payload.conflicts.memory_types.length) {
+                    toast('Select at least one memory type for conflict detection', 'error');
+                    btn.disabled = false; btn.innerHTML = '💾 Save All Settings';
+                    return;
+                }
                 await api('PATCH', '/api/ui/config', payload);
                 toast('All settings saved successfully!');
                 S.config = await api('GET', '/api/ui/config');

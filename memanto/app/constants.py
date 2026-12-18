@@ -63,6 +63,8 @@ VALID_MEMORY_TYPES = {
     "error",
 }
 
+DEFAULT_CONFLICT_MEMORY_TYPES: tuple[str, ...] = ("fact", "preference")
+
 VALID_PROVENANCE_TYPES = {
     "explicit_statement",
     "inferred",

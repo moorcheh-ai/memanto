@@ -1610,7 +1610,12 @@ class DirectClient:
         }
 
     def generate_conflict_report(
-        self, agent_id: str, date: str, on_progress=None, cancel_event=None
+        self,
+        agent_id: str,
+        date: str,
+        on_progress=None,
+        cancel_event=None,
+        memory_types: list[str] | None = None,
     ) -> dict[str, Any]:
         """
         Generate the conflict report for an agent/date.
@@ -1621,6 +1626,8 @@ class DirectClient:
         Args:
             agent_id: Target agent.
             date: Date string (YYYY-MM-DD).
+            memory_types: Optional list of memory types to check for conflicts
+                (defaults to config ``conflicts.memory_types`` or ``["fact", "preference"]``).
 
         Returns:
             Dict with ``conflicts`` sub-result.
@@ -1636,7 +1643,11 @@ class DirectClient:
 
         service = self._get_daily_analysis_service()
         conflict_result = service.generate_conflict_report(
-            agent_id, date, on_progress=on_progress, cancel_event=cancel_event
+            agent_id,
+            date,
+            on_progress=on_progress,
+            cancel_event=cancel_event,
+            memory_types=memory_types,
         )
         return {"conflicts": conflict_result}
 

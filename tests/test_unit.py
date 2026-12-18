@@ -2317,6 +2317,115 @@ def test_conflict_report_omits_unset_active_ai_model(tmp_path, monkeypatch):
     assert "ai_model" not in captured
 
 
+def test_conflict_memory_types_config_validation(tmp_path):
+    """ConfigManager stores validated conflict memory types and defaults to fact+preference."""
+    from memanto.cli.config.manager import ConfigManager
+
+    manager = ConfigManager(config_dir=tmp_path, load_env=False)
+    assert manager.get_conflict_config() == {"memory_types": ["fact", "preference"]}
+
+    manager.set_conflict_config(["Fact", "instruction", "fact"])
+    assert manager.get_conflict_config() == {"memory_types": ["fact", "instruction"]}
+
+    with pytest.raises(ValueError, match="Invalid memory type"):
+        manager.set_conflict_config(["fact", "not-a-type"])
+
+    with pytest.raises(ValueError, match="at least one memory type"):
+        manager.set_conflict_config([])
+
+
+def test_conflict_report_memory_types_resolution(tmp_path, monkeypatch):
+    """Explicit memory_types override config, which overrides the default fact+preference."""
+    from unittest.mock import MagicMock
+
+    from memanto.app.services import daily_analysis_service as module
+    from memanto.cli.config.manager import ConfigManager
+
+    sessions_dir = tmp_path / "sessions"
+    summaries_dir = tmp_path / "summaries"
+    sessions_dir.mkdir()
+    (sessions_dir / "agent-1_2026-06-28_001_summary.md").write_text(
+        "# Session\n\nRemembered an easing rule.",
+        encoding="utf-8",
+    )
+
+    client = MagicMock()
+    client.base_url = "https://api.moorcheh.ai/v1"
+    client.api_key = "test-key"
+    seen: list[list[str] | None] = []
+
+    def fake_detect(**kwargs):
+        seen.append(kwargs.get("memory_types"))
+        return {"date": "2026-06-28", "conflicts": [], "count": 0}
+
+    monkeypatch.setattr(module, "get_moorcheh_client", lambda: client)
+    monkeypatch.setattr(module, "get_active_llm_model", lambda _: None)
+    monkeypatch.setattr(module, "parse_backend", lambda _: module.Backend.CLOUD)
+    monkeypatch.setattr(module.Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.setattr(module, "detect_conflicts_via_agent", fake_detect)
+
+    cfg = ConfigManager(config_dir=tmp_path / ".memanto", load_env=False)
+    monkeypatch.setattr("memanto.cli.config.manager.ConfigManager", lambda **kw: cfg)
+
+    service = module.DailyAnalysisService(
+        sessions_dir=sessions_dir,
+        summaries_dir=summaries_dir,
+    )
+
+    # 1. Default
+    service.generate_conflict_report("agent-1", "2026-06-28")
+    # 2. Configured in ~/.memanto/config.yaml
+    cfg.set_conflict_config(["fact", "preference", "instruction"])
+    service.generate_conflict_report("agent-1", "2026-06-28")
+    # 3. Explicit per-call override
+    service.generate_conflict_report(
+        "agent-1", "2026-06-28", memory_types=["instruction"]
+    )
+
+    assert seen == [
+        ["fact", "preference"],
+        ["fact", "preference", "instruction"],
+        ["instruction"],
+    ]
+
+
+def test_legacy_conflict_report_scopes_prompt_by_memory_types(tmp_path, monkeypatch):
+    """Legacy conflict detection includes requested memory_types in header_prompt."""
+    from unittest.mock import MagicMock
+
+    from memanto.app.services import daily_analysis_service as module
+
+    sessions_dir = tmp_path / "sessions"
+    summaries_dir = tmp_path / "summaries"
+    sessions_dir.mkdir()
+    (sessions_dir / "agent-1_2026-06-28_001_summary.md").write_text(
+        "# Session\n\nRemembered an easing rule.",
+        encoding="utf-8",
+    )
+
+    client = MagicMock()
+    client.base_url = "http://localhost:8080/v1"
+    client.api_key = "test-key"
+    client.answer.generate.return_value = {"answer": "[]"}
+
+    monkeypatch.setattr(module, "get_moorcheh_client", lambda: client)
+    monkeypatch.setattr(module, "get_active_llm_model", lambda _: None)
+    monkeypatch.setattr(module, "parse_backend", lambda _: module.Backend.ON_PREM)
+    monkeypatch.setattr(module.Path, "home", classmethod(lambda cls: tmp_path))
+
+    service = module.DailyAnalysisService(
+        sessions_dir=sessions_dir,
+        summaries_dir=summaries_dir,
+    )
+    result = service.generate_conflict_report(
+        "agent-1", "2026-06-28", memory_types=["fact", "instruction"]
+    )
+
+    assert result["status"] == "success"
+    header_prompt = client.answer.generate.call_args.kwargs["header_prompt"]
+    assert "fact, instruction" in header_prompt
+
+
 class TestServerConfigUrl:
     """Regression tests for local REST API URL formatting."""
 
